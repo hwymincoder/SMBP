@@ -1,0 +1,9 @@
+# Build context chỉ cần target/*.jar (jar đã build sẵn bằng Maven ở ngoài)
+.idea/
+**/*.iml
+HELP.md
+
+# Không cần Maven wrapper vì không build trong image
+.mvn/
+mvnw
+mvnw.cmd

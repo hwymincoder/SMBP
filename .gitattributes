@@ -1,0 +1,8 @@
+# Chuẩn hoá line-ending cho script Maven Wrapper, tránh lỗi khi checkout giữa Windows/Linux
+/mvnw text eol=lf
+*.cmd text eol=crlf
+
+# File nhị phân, không cho Git cố diff/merge
+*.jar binary
+
+# TODO: mở rộng thêm rule khi có thêm loại file cần chuẩn hoá (vd *.sh, *.sql, *.bat riêng từng module)

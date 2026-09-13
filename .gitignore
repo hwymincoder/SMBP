@@ -1,0 +1,33 @@
+# Maven build output
+target/
+
+# IDE metadata
+.idea/
+*.iws
+*.iml
+*.ipr
+.vscode/
+.classpath
+.project
+.settings/
+
+# Logs
+logs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local Spring configuration that may contain secrets
+**/application-local.yaml
+**/application-local.yml
+**/application-local.properties
+
+# Environment and secret files at every directory level
+.env
+.env.*
+*.env
+**/.env
+**/.env.*
+**/*.env

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+        Root Aggregator - CHỈ liệt kê module
+        KHÔNG kế thừa Spring Boot
+        KHÔNG import BOM
+        Mỗi module tự khai báo parent và dependency của mình.
+    -->
+
+    <groupId>com.hwymin.smbp.build</groupId>
+    <artifactId>smbp</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <name>smbp</name>
+    <description>Hwymin SMBP multi-module build</description>
+
+    <!--
+        library/  : aggregator độc lập, gom các module hwymin-*
+        infra/    : aggregator, parent là chính POM này, gom hạ tầng
+                    (config-server, eureka-server, api-gateway)
+        services/ : aggregator, parent là chính POM này, gom các Spring Boot service
+    -->
+    <modules>
+        <module>library</module>
+        <module>infra</module>
+        <module>services</module>
+    </modules>
+</project>
