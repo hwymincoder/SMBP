@@ -45,14 +45,14 @@ management:
 info:
   app:
     name: "API Gateway"
-    description: "Eazy Bank API Gateway"
+    description: "SMBP API Gateway"
     version: "1.0.0"
 
 logging:
   level:
     com:
       hwymin:
-        api-gateway: DEBUG
+        apigateway: DEBUG
 
 resilience4j:
   circuitbreaker:
@@ -64,6 +64,3 @@ resilience4j:
         waitDurationInOpenState: 10s
         failureRateThreshold: 50
         eventConsumerBufferSize: 10
-    instances:
-      accounts-circuit-breaker:
-        baseConfig: default

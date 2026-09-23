@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  friend-backfill: khi hai người kết bạn, đưa các post gần nhất của người bạn vào feed của userId.
+
+  Ba service task chạy tuần tự; bulk-insert-feed có compensation boundary event. Nếu bước SAU nó (confirm-backfill) gặp lỗi
+  NGHIỆP VỤ (user bị khoá), worker gọi throwError(USER_BLOCKED): error boundary event bắt lấy, compensation throw event
+  chạy handler "delete-feed-entries" của các activity đã hoàn tất (chỉ bulk-insert-feed).
+
+  Vì sao lỗi nghiệp vụ nằm ở confirm-backfill mà không nằm ở chính bulk-insert-feed: BPMN chỉ compensate activity ĐÃ HOÀN
+  TẤT. Activity vừa ném lỗi chưa hoàn tất nên handler của nó KHÔNG chạy (đã kiểm chứng trên Zeebe 8.9.21).
+
+  Lưu ý khi sửa file này: (1) compensateEventDefinition BẮT BUỘC có id, thiếu thì Zeebe từ chối deploy với thông báo khó hiểu
+  "value is null"; (2) phần tử association (artifact) phải đứng SAU mọi flow element trong <process>.
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:zeebe="http://camunda.org/schema/zeebe/1.0"
+                  id="friend-backfill-definitions"
+                  targetNamespace="http://bpmn.io/schema/bpmn">
+
+  <bpmn:message id="message-friendship-created" name="friendship-created"/>
+  <bpmn:error id="error-user-blocked" name="USER_BLOCKED" errorCode="USER_BLOCKED"/>
+
+  <bpmn:process id="friend-backfill" name="Friend backfill" isExecutable="true">
+
+    <bpmn:startEvent id="start-friendship-created" name="Friendship created">
+      <bpmn:outgoing>flow-start-fetch</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="med-friendship-created" messageRef="message-friendship-created"/>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="flow-start-fetch" sourceRef="start-friendship-created" targetRef="fetch-backfill-posts"/>
+
+    <bpmn:serviceTask id="fetch-backfill-posts" name="Fetch backfill posts">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="fetch-backfill-posts" retries="3"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow-start-fetch</bpmn:incoming>
+      <bpmn:outgoing>flow-fetch-bulk</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flow-fetch-bulk" sourceRef="fetch-backfill-posts" targetRef="bulk-insert-feed"/>
+
+    <bpmn:serviceTask id="bulk-insert-feed" name="Bulk insert feed">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="bulk-insert-feed" retries="3"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow-fetch-bulk</bpmn:incoming>
+      <bpmn:outgoing>flow-bulk-confirm</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="bulk-insert-feed-compensation" attachedToRef="bulk-insert-feed">
+      <bpmn:compensateEventDefinition id="ced-bulk-insert-feed"/>
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="delete-feed-entries" name="Delete feed entries" isForCompensation="true">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="delete-feed-entries" retries="3"/>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flow-bulk-confirm" sourceRef="bulk-insert-feed" targetRef="confirm-backfill"/>
+
+    <bpmn:serviceTask id="confirm-backfill" name="Confirm backfill">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="confirm-backfill" retries="3"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow-bulk-confirm</bpmn:incoming>
+      <bpmn:outgoing>flow-confirm-done</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flow-confirm-done" sourceRef="confirm-backfill" targetRef="backfilled"/>
+    <bpmn:endEvent id="backfilled" name="Backfilled">
+      <bpmn:incoming>flow-confirm-done</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:boundaryEvent id="user-blocked" name="User blocked" attachedToRef="confirm-backfill">
+      <bpmn:outgoing>flow-blocked-compensate</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="eed-user-blocked" errorRef="error-user-blocked"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="flow-blocked-compensate" sourceRef="user-blocked" targetRef="compensate-feed"/>
+    <bpmn:intermediateThrowEvent id="compensate-feed" name="Compensate">
+      <bpmn:incoming>flow-blocked-compensate</bpmn:incoming>
+      <bpmn:outgoing>flow-compensate-end</bpmn:outgoing>
+      <bpmn:compensateEventDefinition id="ced-compensate-feed" waitForCompletion="true"/>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:sequenceFlow id="flow-compensate-end" sourceRef="compensate-feed" targetRef="backfill-compensated"/>
+    <bpmn:endEvent id="backfill-compensated" name="Compensated">
+      <bpmn:incoming>flow-compensate-end</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:association id="association-bulk-compensation" associationDirection="One"
+                      sourceRef="bulk-insert-feed-compensation" targetRef="delete-feed-entries"/>
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="diagram-friend-backfill">
+    <bpmndi:BPMNPlane id="plane-friend-backfill" bpmnElement="friend-backfill">
+      <bpmndi:BPMNShape id="shape-start" bpmnElement="start-friendship-created">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape-fetch" bpmnElement="fetch-backfill-posts">
+        <dc:Bounds x="240" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape-bulk" bpmnElement="bulk-insert-feed">
+        <dc:Bounds x="400" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape-confirm" bpmnElement="confirm-backfill">
+        <dc:Bounds x="560" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape-backfilled" bpmnElement="backfilled">
+        <dc:Bounds x="722" y="102" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape-bulk-compensation" bpmnElement="bulk-insert-feed-compensation">
+        <dc:Bounds x="432" y="142" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape-delete" bpmnElement="delete-feed-entries">
+        <dc:Bounds x="400" y="240" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape-user-blocked" bpmnElement="user-blocked">
+        <dc:Bounds x="592" y="142" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape-compensate" bpmnElement="compensate-feed">
+        <dc:Bounds x="592" y="262" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape-compensated" bpmnElement="backfill-compensated">
+        <dc:Bounds x="722" y="262" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+
+      <bpmndi:BPMNEdge id="edge-start-fetch" bpmnElement="flow-start-fetch">
+        <di:waypoint x="188" y="120"/><di:waypoint x="240" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="edge-fetch-bulk" bpmnElement="flow-fetch-bulk">
+        <di:waypoint x="340" y="120"/><di:waypoint x="400" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="edge-bulk-confirm" bpmnElement="flow-bulk-confirm">
+        <di:waypoint x="500" y="120"/><di:waypoint x="560" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="edge-confirm-done" bpmnElement="flow-confirm-done">
+        <di:waypoint x="660" y="120"/><di:waypoint x="722" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="edge-blocked-compensate" bpmnElement="flow-blocked-compensate">
+        <di:waypoint x="610" y="178"/><di:waypoint x="610" y="262"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="edge-compensate-end" bpmnElement="flow-compensate-end">
+        <di:waypoint x="628" y="280"/><di:waypoint x="722" y="280"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="edge-association" bpmnElement="association-bulk-compensation">
+        <di:waypoint x="450" y="178"/><di:waypoint x="450" y="240"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

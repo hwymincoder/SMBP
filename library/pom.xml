@@ -15,5 +15,6 @@
     <modules>
         <module>hwymin-core</module>
         <module>hwymin-common</module>
+        <module>hwymin-messaging</module>
     </modules>
 </project>

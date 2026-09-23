@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Service kế thừa spring-boot-starter-parent trực tiếp (không kế thừa services/pom.xml), giống infra/*. -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.0.6</version>
+        <relativePath/> <!-- lookup parent from repository -->
+    </parent>
+
+    <groupId>com.hwymin</groupId>
+    <artifactId>workflow-orchestrator</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <name>workflow-orchestrator</name>
+    <description>Runs every Camunda 8 (Zeebe) saga of the system - currently friend-backfill. Holds no workflow state
+        itself; a new saga adds its own BPMN + workers here instead of a new service (xem docs/ARCHITECTURE.md).</description>
+
+    <properties>
+        <java.version>21</java.version>
+        <spring-cloud.version>2025.1.1</spring-cloud.version>
+
+        <!-- Camunda 8.9.21: image compose.workflow.yml chạy và bản SDK cùng dòng. -->
+        <camunda.version>8.9.21</camunda.version>
+
+        <!--
+            Phải ghi đè version Boot BOM quản lý: Camunda client 8.9.21 được build với httpclient5 5.6.4, httpcore5 5.4.3
+            và netty 4.2.18, còn BOM của Spring Boot 4.0.6 ép xuống 5.5.2 / 5.3.6 / 4.2.12. Không ghi đè thì chạy ra
+            NoSuchMethodError HttpAsyncClientBuilder.disableContentCompression() ngay lúc tạo CamundaClient
+            (đã tái hiện bằng container camunda/camunda:8.9.21 thật).
+        -->
+        <httpclient5.version>5.6.4</httpclient5.version>
+        <httpcore5.version>5.4.3</httpcore5.version>
+        <netty.version>4.2.18.Final</netty.version>
+
+        <!-- ArchUnit không nằm trong BOM của Spring Boot nên phải ghi version. 1.5.0 là bản mới nhất trên Maven Central, đã
+             chạy thật với JUnit Jupiter/Platform 6.0.3 (do Boot 4.0.6 quản lý) trên Java 21. -->
+        <archunit.version>1.5.0</archunit.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.hwymin</groupId>
+            <artifactId>hwymin-messaging</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+        </dependency>
+
+        <!--
+            Starter cho Spring Boot 4 (build với Boot 4.0.8 / Spring 7.0.9). Đừng nhầm với camunda-spring-boot-3-starter
+            (Boot 3.5) hay spring-boot-starter-camunda-sdk (đã deprecated).
+        -->
+        <dependency>
+            <groupId>io.camunda</groupId>
+            <artifactId>camunda-spring-boot-starter</artifactId>
+            <version>${camunda.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
+
+        <!--
+            Spring Boot 4 không còn tự cấu hình RestClient.Builder qua starter-web; thiếu artifact này thì bean
+            RestClient.Builder không tồn tại. Worker dùng RestClient để gọi post-service và feed-service.
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
+        <!-- Client HTTP Apache: cần để TẮT retry tự động một cách tường minh (xem HttpClients trong code). -->
+        <dependency>
+            <groupId>org.apache.httpcomponents.client5</groupId>
+            <artifactId>httpclient5</artifactId>
+        </dependency>
+
+        <!-- Schema chỉ do Flyway quản lý. Flyway 10+ cần module riêng cho từng loại DB. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!--
+            Chỉ để dòng spring.config.import=optional:configserver: trong application.yml được nhận diện.
+            Service KHÔNG phụ thuộc config-server: optional nên chạy bình thường khi config-server không chạy.
+        -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-config</artifactId>
+        </dependency>
+
+        <!-- Đăng ký với eureka-server để api-gateway (và service khác) tìm được bằng tên logic thay vì host:port cứng.
+             defaultZone lấy cổng qua biến môi trường, khớp quy ước DB_PORT/KAFKA_PORT đã dùng cho các biến khác. -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Test kiến trúc (xem ArchitectureTest): lõi archunit + @Test của Jupiter. archunit-junit5 cũng chạy được với
+             JUnit của Boot 4.0.6 (đã thử), nhưng nó thêm một test engine riêng vào surefire mà không đem lại gì ở đây. -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <version>${archunit.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!-- Jar chạy được là *-exec.jar; jar thường vẫn là artifact chính để messaging-e2e phụ thuộc vào được. -->
+                    <classifier>exec</classifier>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

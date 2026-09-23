@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Service kế thừa spring-boot-starter-parent trực tiếp (không kế thừa services/pom.xml), giống infra/*. -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.0.6</version>
+        <relativePath/> <!-- lookup parent from repository -->
+    </parent>
+
+    <groupId>com.hwymin</groupId>
+    <artifactId>comment-service</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <name>comment-service</name>
+    <description>Khung rỗng (chưa có nghiệp vụ): Comment, Reply, Mention - theo sơ đồ MSS_G7</description>
+
+    <properties>
+        <java.version>21</java.version>
+        <spring-cloud.version>2025.1.1</spring-cloud.version>
+
+        <!-- ArchUnit không nằm trong BOM của Spring Boot nên phải ghi version. 1.5.0 đã kiểm chứng chạy được với
+             JUnit Jupiter/Platform 6.0.3 (do Boot 4.0.6 quản lý) trên Java 21 - xem post-service. -->
+        <archunit.version>1.5.0</archunit.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.hwymin</groupId>
+            <artifactId>hwymin-messaging</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
+
+        <!-- Schema chỉ do Flyway quản lý. Flyway 10+ cần module riêng cho từng loại DB. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!--
+            Chỉ để dòng spring.config.import=optional:configserver: trong application.yml được nhận diện.
+            Service KHÔNG phụ thuộc config-server: optional nên chạy bình thường khi config-server không chạy.
+        -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-config</artifactId>
+        </dependency>
+
+        <!-- Đăng ký với eureka-server để api-gateway (và service khác) tìm được bằng tên logic thay vì host:port cứng.
+             defaultZone lấy cổng qua biến môi trường, khớp quy ước DB_PORT/KAFKA_PORT đã dùng cho các biến khác. -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Chưa thêm test kiến trúc (ArchUnit) ở đây: chưa có package api/application/domain/infrastructure nào để kiểm.
+             Copy ArchitectureTest từ post-service (đổi hằng số BASE) ngay khi thêm class đầu tiên vào 4 tầng đó. -->
+    </dependencies>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!-- Jar chạy được là *-exec.jar; jar thường vẫn là artifact chính để messaging-e2e phụ thuộc vào được. -->
+                    <classifier>exec</classifier>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

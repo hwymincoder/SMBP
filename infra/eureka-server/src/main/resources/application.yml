@@ -1,3 +1,8 @@
+server:
+  # Không có dòng này thì chạy ngoài Docker (không có SERVER_PORT) sẽ rơi về cổng mặc định 8080 của Spring Boot,
+  # lệch với cổng 8070 mà mọi service khác đang trỏ tới (eureka.client.service-url.defaultZone).
+  port: ${SERVER_PORT:8070}
+
 spring:
   application:
     name: "eureka-server"
@@ -6,6 +11,14 @@ spring:
       name: "eureka-server"
   config:
     import: "optional:configserver:http://localhost:8071/"
+
+eureka:
+  server:
+    # Chỉ hợp lý cho dev/local (1 node, rất ít instance): self-preservation mặc định BẬT khiến Eureka ngừng xoá
+    # instance đã hết hạn lease khi tỉ lệ renew thấp - với vài instance thì ngưỡng này cực dễ bị kích hoạt "giả",
+    # và instance tắt đột ngột (không qua Spring Boot shutdown hook) sẽ nằm lại trong registry vô thời hạn.
+    # Production nhiều node/nhiều instance thì PHẢI bật lại (self-preservation tồn tại để chịu được network partition).
+    enable-self-preservation: false
 
 management:
   endpoints:

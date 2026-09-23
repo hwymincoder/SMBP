@@ -57,4 +57,7 @@ logging:
   level:
     org.springframework.core.env: DEBUG
 encrypt:
-  key: aGF2YW5odXk3OAo=
+  # Khoá đối xứng mã hoá/giải mã {cipher}. KHÔNG commit giá trị vào đây - set biến môi trường ENCRYPT_KEY
+  # (docker compose: đặt trong docker/.env). Không có default. Thiếu biến thì Spring Boot KHÔNG tự báo lỗi (nó dùng chính
+  # chuỗi "${ENCRYPT_KEY}" làm khoá); EncryptKeyGuard chặn khởi động nếu khoá thiếu / rỗng / placeholder / ngắn hơn 32 ký tự.
+  key: ${ENCRYPT_KEY}

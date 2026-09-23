@@ -1,0 +1,92 @@
+name: smbp-backend
+
+# Nhóm MESSAGING: kafka (KRaft, 1 broker, KHÔNG Zookeeper) + kafka-ui
+#   docker compose -f docker/compose.messaging.yml up -d
+#
+# Broker chạy chế độ combined (broker + controller trong 1 process) - chỉ dùng cho DEV.
+#
+# Hai listener:
+#   kafka:9092          -> container khác trong network smbp-net (service, kafka-ui)
+#   localhost:29092     -> app chạy trên máy host (IDE). Đổi cổng host bằng KAFKA_PORT trong docker/.env
+#
+# Version broker = kafka-clients mà Spring Boot 4.0.6 quản lý (4.1.2).
+# Cổng chỉ bind vào 127.0.0.1.
+
+services:
+  kafka:
+    image: apache/kafka:${KAFKA_VERSION:-4.1.2}
+    container_name: smbp_kafka
+    hostname: kafka
+    restart: on-failure
+    mem_limit: 1g
+
+    ports:
+      - "127.0.0.1:${KAFKA_PORT:-29092}:29092"
+
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+      KAFKA_LISTENERS: "INTERNAL://:9092,EXTERNAL://:29092,CONTROLLER://:9093"
+      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:9092,EXTERNAL://localhost:${KAFKA_PORT:-29092}"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      CLUSTER_ID: "${KAFKA_CLUSTER_ID:-4L6g3nShT-eMCtK--X86sw}"
+      KAFKA_LOG_DIRS: "/var/lib/kafka/data"
+      # 1 broker duy nhất -> mọi replication factor / min ISR phải bằng 1
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Mặc định heap của Kafka là 1g, bằng đúng mem_limit -> bị OOM-kill. Heap = 512m, phần còn lại
+      # dành cho metaspace, page cache, thread.
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx512m"
+
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+
+    healthcheck:
+      # KAFKA_HEAP_OPTS ghi đè để JVM của lệnh kiểm tra không lấy thêm 512m trong cùng cgroup.
+      test: ["CMD-SHELL", "KAFKA_HEAP_OPTS='-Xmx64m' /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 15s
+      retries: 10
+      start_period: 30s
+
+  kafka-ui:
+    # kafbat/kafka-ui là bản fork còn được bảo trì của provectuslabs/kafka-ui (bản gốc ngừng từ 04/2024).
+    image: kafbat/kafka-ui:${KAFKA_UI_VERSION:-v1.5.0}
+    container_name: smbp_kafka_ui
+    restart: on-failure
+    mem_limit: 512m
+
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+    ports:
+      # Host 8090 vì 8080 dành cho Camunda (Operate)
+      - "127.0.0.1:${KAFKA_UI_PORT:-8090}:8080"
+
+    environment:
+      KAFKA_CLUSTERS_0_NAME: "smbp-local"
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: "kafka:9092"
+      DYNAMIC_CONFIG_ENABLED: "false"
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  kafka-data:
+
+# Network dùng chung cho cả 3 nhóm (tên cố định, không phụ thuộc thư mục chạy lệnh).
+networks:
+  default:
+    name: smbp-net

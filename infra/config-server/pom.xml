@@ -13,7 +13,7 @@
 
     <groupId>com.hwymin</groupId>
     <artifactId>config-server</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>1.0.0-SNAPSHOT</version>
     <name>config-server</name>
     <description>Config Server for Hwymin microservices</description>
 
@@ -67,7 +67,7 @@
                 <version>3.5.1</version>
                 <configuration>
                     <to>
-                        <image>havanhuy/${project.artifactId}:s11</image>
+                        <image>havanhuy/${project.artifactId}:${project.version}</image>
                     </to>
                 </configuration>
             </plugin>

@@ -1,7 +1,7 @@
 name: smbp-backend
 
-# Chạy full stack: postgres + config-server + eureka-server + redis + api-gateway
-#   docker compose -f docker/docker-compose.yml up -d --build
+# Nhóm INFRA: postgres + config-server + eureka-server + redis + api-gateway
+#   docker compose -f docker/compose.infra.yml up -d --build
 #
 # Thứ tự khởi động do depends_on + healthcheck quyết định:
 #   config-server (healthy) -> eureka-server (healthy) -> api-gateway
@@ -10,15 +10,29 @@ name: smbp-backend
 #   ./mvnw -f infra/config-server/pom.xml  clean package -DskipTests
 #   ./mvnw -f infra/eureka-server/pom.xml  clean package -DskipTests
 #   ./mvnw -f infra/api-gateway/pom.xml    clean package -DskipTests
+#
+# Cả 3 file compose (infra / messaging / workflow) dùng CHUNG project name (smbp-backend) và CHUNG
+# network smbp-net, nên container ở nhóm này gọi được nhóm kia bằng tên service. Xem docker/README.md.
+#
+# Mọi cổng chỉ bind vào 127.0.0.1: postgres đang dùng mật khẩu mặc định, không được nghe trên LAN.
+#
+# MỌI lệnh docker compose trên file này (config, up, down, ps, logs...) đều cần docker/.env có ENCRYPT_KEY.
+#
+# Restart policy:
+#   - config-server, eureka-server, api-gateway: "on-failure:3". Lỗi cấu hình (như EncryptKeyGuard từ chối khoá) là lỗi
+#     vĩnh viễn: restart vô hạn chỉ sinh ra hàng chục stack trace giống hệt nhau trong log. Dừng sau 3 lần thì container
+#     ở trạng thái Exited, `docker ps -a` thấy ngay.
+#   - postgres, redis: unless-stopped, vì chúng giữ dữ liệu và nên tự lên lại sau khi khởi động lại máy.
 
 services:
   postgres:
     image: postgres:16-alpine
     container_name: smbp_postgres
     restart: unless-stopped
+    mem_limit: 512m
 
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
 
     environment:
       POSTGRES_DB: "${DB_SERVICE:-smbp}"
@@ -27,6 +41,8 @@ services:
 
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      # Tạo postdb và feeddb (mỗi service một database) ở lần khởi tạo đầu tiên của volume. Xem ghi chú trong file.
+      - ./initdb:/docker-entrypoint-initdb.d:ro
 
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
@@ -40,16 +56,24 @@ services:
       context: ../infra/config-server
     image: smbp/config-server:local
     container_name: smbp_config_server
-    restart: unless-stopped
+    restart: "on-failure:3"   # lỗi cấu hình là lỗi vĩnh viễn, xem ghi chú "Restart policy" ở đầu file
+    mem_limit: 512m
 
     ports:
-      - "${CONFIG_SERVER_PORT:-8071}:8071"
+      - "127.0.0.1:${CONFIG_SERVER_PORT:-8071}:8071"
 
     environment:
       SERVER_PORT: 8071
       # Repo config là private -> bắt buộc set GIT_USERNAME/GIT_TOKEN trong docker/.env
       GIT_USERNAME: "${GIT_USERNAME:-}"
       GIT_TOKEN: "${GIT_TOKEN:-}"
+      # Khoá mã hoá/giải mã {cipher}. BẮT BUỘC: thiếu hoặc rỗng thì compose từ chối chạy (kể cả `config`, `down`).
+      # Vì sao bắt buộc: Spring Boot KHÔNG báo lỗi khi ${ENCRYPT_KEY} thiếu biến, nó giữ nguyên chuỗi đó và config-server
+      # chạy với chính chuỗi "${ENCRYPT_KEY}" làm khoá. Đã chứng minh: ciphertext do instance ấy tạo ra giải mã được
+      # bằng khoá literal đó, nên ai cũng giải mã được.
+      # Đây là lớp chặn thứ hai (báo lỗi sớm, rõ). Lớp chính là EncryptKeyGuard trong config-server: từ chối khoá
+      # thiếu / rỗng / placeholder / ngắn hơn 32 ký tự, kể cả khi chạy không qua Docker.
+      ENCRYPT_KEY: "${ENCRYPT_KEY:?chua dat ENCRYPT_KEY - xem docker/README.md}"
 
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8071/actuator/health"]
@@ -63,14 +87,15 @@ services:
       context: ../infra/eureka-server
     image: smbp/eureka-server:local
     container_name: smbp_eureka_server
-    restart: unless-stopped
+    restart: "on-failure:3"   # lỗi cấu hình là lỗi vĩnh viễn, xem ghi chú "Restart policy" ở đầu file
+    mem_limit: 512m
 
     depends_on:
       config-server:
         condition: service_healthy
 
     ports:
-      - "${EUREKA_SERVER_PORT:-8070}:8070"
+      - "127.0.0.1:${EUREKA_SERVER_PORT:-8070}:8070"
 
     environment:
       SERVER_PORT: 8070
@@ -89,9 +114,10 @@ services:
     image: redis:7-alpine
     container_name: smbp_redis
     restart: unless-stopped
+    mem_limit: 256m
 
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
 
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -105,7 +131,8 @@ services:
       context: ../infra/api-gateway
     image: smbp/api-gateway:local
     container_name: smbp_api_gateway
-    restart: unless-stopped
+    restart: "on-failure:3"   # lỗi cấu hình là lỗi vĩnh viễn, xem ghi chú "Restart policy" ở đầu file
+    mem_limit: 512m
 
     depends_on:
       config-server:
@@ -116,7 +143,7 @@ services:
         condition: service_healthy
 
     ports:
-      - "${API_GATEWAY_PORT:-8072}:8072"
+      - "127.0.0.1:${API_GATEWAY_PORT:-8072}:8072"
 
     environment:
       SERVER_PORT: 8072
@@ -134,3 +161,8 @@ services:
 
 volumes:
   postgres-data:
+
+# Network dùng chung cho cả 3 nhóm (tên cố định, không phụ thuộc thư mục chạy lệnh).
+networks:
+  default:
+    name: smbp-net

@@ -13,12 +13,9 @@ import org.springframework.cloud.gateway.filter.ratelimit.RedisRateLimiter;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
-import java.time.LocalDateTime;
 
 @SpringBootApplication
 public class ApiGatewayApplication {
@@ -27,44 +24,44 @@ public class ApiGatewayApplication {
 		SpringApplication.run(ApiGatewayApplication.class, args);
 	}
 
+	/**
+	 * Một route cho mỗi service, qua Eureka (uri "lb://<spring.application.name>", KHÔNG phải host:port cứng).
+	 * Quy ước path: số nhiều của tên service, ví dụ post-service -> /posts/**. Không strip/rewrite path: request
+	 * chuyển nguyên vẹn xuống service, nên path của route ở đây phải khớp @RequestMapping gốc của controller
+	 * (post-service: PostController đã map sẵn "/posts"; friend-service: FriendController đổi thành "/friends" cho
+	 * khớp, xem comment ở đó).
+	 * <p>
+	 * user-service, comment-service, notification-service, interaction-service CHƯA có controller nào (khung rỗng,
+	 * xem docs/ARCHITECTURE.md mục 8) nên route của chúng hiện chỉ chuyển request tới rồi service trả 404 - route
+	 * có sẵn, không phải chờ thêm việc gateway khi các service đó có nghiệp vụ thật.
+	 * <p>
+	 * workflow-orchestrator không có API cho client (chỉ có /internal/... của service khác gọi nó và job worker) nên
+	 * KHÔNG có route ở đây - route qua gateway chỉ dành cho API hướng client.
+	 */
 	@Bean
-	public RouteLocator hwyminBankRouteConfig(RouteLocatorBuilder builder) {
+	public RouteLocator routeConfig(RouteLocatorBuilder builder) {
 		return builder.routes()
-				.route(p -> p
-						.path("/hwymin/accounts/**")
-						.filters(f -> f
-								.rewritePath("/hwymin/accounts/(?<segment>.*)", "/${segment}")
-								.addResponseHeader("X-Response-Time", LocalDateTime.now().toString())
-								// circuit breaker
-								.circuitBreaker(config -> config
-										.setName("accounts-circuit-breaker")
-										.setFallbackUri("forward:/fallback")))
-						.uri("lb://ACCOUNTS"))
-				.route(p -> p
-						.path("/hwymin/loans/**")
-						.filters(f -> f
-								.rewritePath("/hwymin/loans/(?<segment>.*)", "/${segment}")
-								.addResponseHeader("X-Response-Time", LocalDateTime.now().toString())
-								// retry đang có vấn đề vì đang dùng webflux
-								.retry(retryConfig -> retryConfig
-										.setRetries(3)
-										.setMethods(HttpMethod.GET)
-										.setBackoff(Duration.ofMillis(100), Duration.ofMillis(1000), 2, true)
-										.setStatuses(HttpStatus.GATEWAY_TIMEOUT, HttpStatus.SERVICE_UNAVAILABLE,
-												HttpStatus.INTERNAL_SERVER_ERROR))
-
-						)
-						.uri("lb://LOANS"))
-				.route(p -> p
-						.path("/hwymin/cards/**")
-						.filters(f -> f
-								.rewritePath("/hwymin/cards/(?<segment>.*)", "/${segment}")
-								.addResponseHeader("X-Response-Time", LocalDateTime.now().toString())
-								// rate limiter
-								.requestRateLimiter(config -> config
-										.setRateLimiter(redisRateLimiter())
-										.setKeyResolver(userKeyResolver())))
-						.uri("lb://CARDS"))
+				.route("user-service", r -> r.path("/users/**")
+						.filters(f -> f.circuitBreaker(c -> c.setName("user-service-cb").setFallbackUri("forward:/fallback")))
+						.uri("lb://user-service"))
+				.route("post-service", r -> r.path("/posts/**")
+						.filters(f -> f.circuitBreaker(c -> c.setName("post-service-cb").setFallbackUri("forward:/fallback")))
+						.uri("lb://post-service"))
+				.route("friend-service", r -> r.path("/friends/**")
+						.filters(f -> f.circuitBreaker(c -> c.setName("friend-service-cb").setFallbackUri("forward:/fallback")))
+						.uri("lb://friend-service"))
+				.route("feed-service", r -> r.path("/feeds/**")
+						.filters(f -> f.circuitBreaker(c -> c.setName("feed-service-cb").setFallbackUri("forward:/fallback")))
+						.uri("lb://feed-service"))
+				.route("comment-service", r -> r.path("/comments/**")
+						.filters(f -> f.circuitBreaker(c -> c.setName("comment-service-cb").setFallbackUri("forward:/fallback")))
+						.uri("lb://comment-service"))
+				.route("notification-service", r -> r.path("/notifications/**")
+						.filters(f -> f.circuitBreaker(c -> c.setName("notification-service-cb").setFallbackUri("forward:/fallback")))
+						.uri("lb://notification-service"))
+				.route("interaction-service", r -> r.path("/interactions/**")
+						.filters(f -> f.circuitBreaker(c -> c.setName("interaction-service-cb").setFallbackUri("forward:/fallback")))
+						.uri("lb://interaction-service"))
 				.build();
 	}
 
