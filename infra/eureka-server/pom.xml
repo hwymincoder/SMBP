@@ -13,7 +13,7 @@
 
     <groupId>com.hwymin</groupId>
     <artifactId>eureka-server</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>1.0.0-SNAPSHOT</version>
     <name>eureka-server</name>
     <description>Service Discovery server for Hwymin microservices</description>
 
@@ -71,7 +71,7 @@
                 <version>3.5.1</version>
                 <configuration>
                     <to>
-                        <image>havanhuy/${project.artifactId}</image>
+                        <image>havanhuy/${project.artifactId}:${project.version}</image>
                     </to>
                 </configuration>
             </plugin>

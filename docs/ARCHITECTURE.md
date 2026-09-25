@@ -18,10 +18,12 @@ The rule that runs through everything: **libraries know nothing about services**
 |---|---|---|
 | JDK | 21 | Every module |
 | Maven | 3.9.16 (Wrapper 3.3.4) | Use `./mvnw`, no local Maven install needed |
-| Spring Boot | **3.5.7** (library) / **4.0.6** (infra) | The two layers are out of sync — see section 8 |
-| Spring Framework | 6.2.12 | |
+| Spring Boot | **4.0.6** | Both layers (library and infra) |
+| Spring Framework | 7.0.7 | Managed by Spring Boot 4.0.6 |
 | PostgreSQL | 16-alpine | Via Docker |
 | Redis | 7-alpine | Used by api-gateway (rate limiting / session) |
+| Kafka | 4.1.2 (KRaft, 1 broker) | Events for the saga. Matches the kafka-clients version Spring Boot 4.0.6 manages |
+| Camunda 8 (Zeebe + Operate) | 8.9.21 | Workflow orchestration. Dev only: H2 storage, no Elasticsearch |
 | Spring Cloud | 2025.1.1 | Infra layer only |
 
 ## 3. Directory Tree
@@ -39,7 +41,8 @@ SMBP/
 ├── library/                       # Layer 1 — shared libraries
 │   ├── pom.xml                    #   standalone aggregator
 │   ├── hwymin-common/             #   base utilities, no internal dependencies
-│   └── hwymin-core/               #   web/HTTP/OpenAPI, depends on hwymin-common
+│   ├── hwymin-core/               #   web/HTTP/OpenAPI, depends on hwymin-common
+│   └── hwymin-messaging/          #   outbox + inbox + event envelope (Jackson 3, no internal dependencies)
 │
 ├── infra/                         # Layer 2 — infrastructure
 │   ├── pom.xml                    #   aggregator
@@ -47,12 +50,25 @@ SMBP/
 │   ├── eureka-server/             #   service discovery
 │   └── api-gateway/               #   single entry point
 │
-├── services/                      # Layer 3 — business logic (no service yet)
-│   └── pom.xml                    #   aggregator
+├── services/                      # Layer 3 — business logic (MSS_G7 target: user/post/friend/feed/comment/notification/interaction)
+│   ├── pom.xml                    #   aggregator
+│   ├── user-service/              #   empty shell: Auth, Profile, User Type (:8001)
+│   ├── post-service/              #   sample producer: post + outbox_event in one transaction (:8002)
+│   ├── friend-service/            #   real producer: friendship + outbox_event, same pattern as post-service (:8003)
+│   ├── feed-service/              #   sample consumer: inbox guard + fan-out into its own DB (:8004)
+│   ├── comment-service/           #   empty shell: Comment, Reply, Mention (:8005)
+│   ├── notification-service/      #   empty shell: Events, Realtime, Inbox (:8006)
+│   ├── interaction-service/       #   minimal shell: port/DB still TBD per the diagram (:8007)
+│   ├── workflow-orchestrator/     #   runs every Zeebe saga (currently friend-backfill): BPMN + workers + compensation (:8085)
+│   └── messaging-e2e/             #   test-only: the services + Kafka + Postgres (+ Camunda) via Testcontainers (needs Docker)
 │
 └── docker/
-    ├── docker-compose.yml         # Full local stack
-    └── .env                       # Environment variables for compose
+    ├── compose.infra.yml          # postgres, redis, config-server, eureka-server, api-gateway
+    ├── compose.messaging.yml      # kafka (KRaft) + kafka-ui
+    ├── compose.workflow.yml       # Camunda 8.9: Zeebe + Operate
+    ├── initdb/                    # Creates postdb, feeddb and backfilldb (one database per service) on first Postgres start
+    ├── .env.example               # Template for docker/.env (the real .env is git-ignored)
+    └── README.md                  # Commands, ports, RAM estimate
 ```
 
 ## 4. Role of Each Layer
@@ -74,17 +90,71 @@ Three foundational services, each a Spring Boot app packaged with `spring-boot-m
 |---|---|---|
 | `config-server` | Centralised configuration, backed by a private git repo | 8071 |
 | `eureka-server` | Service registry so services can find each other | 8070 |
-| `api-gateway` | Single entry point, routing plus circuit breaker | 8072 |
+| `api-gateway` | Single entry point (no routes yet — see section 8); rate limiter and circuit breaker beans ready | 8072 |
 
 `infra/pom.xml` is an aggregator whose `<parent>` points at the root, **but the child modules still inherit `spring-boot-starter-parent`** — in Maven, the aggregator relationship (`<modules>`) and the inheritance relationship (`<parent>`) are independent.
 
 ### 4.3 `services/` — business logic
 
-No service yet. This is where services holding real business logic will live. The first service should inherit `spring-boot-starter-parent` and declare dependencies on `hwymin-core` / `hwymin-common` to share contracts.
+`post-service` and `feed-service` are the reference slice for the event-driven pattern; copy them (and the package layout described at the end of this section) for new services. They teach five things, explained in the code comments: (1) write the business row and the `outbox_event` row in one `@Transactional`; (2) `OutboxPublisher` polls with `SELECT ... FOR UPDATE SKIP LOCKED` and is the only thing that talks to Kafka; (3) events use a standard envelope and the topic name `<domain>.<aggregate>.<event>.v<major>`; (4) the consumer de-duplicates with `consumed_event` (PK = event_id + consumer) in the same transaction as its business work; (5) database per service: `feed-service` never reads `post-service` tables and there is no foreign key across databases. The reusable part is `library/hwymin-messaging`. Services inherit `spring-boot-starter-parent` and do not depend on `config-server` (`spring.config.import=optional:configserver:`).
+
+`messaging-e2e` has the tests for those slices (`t1`..`t4` for outbox/inbox, `t5`..`t10` for the workflow, on a real `camunda/camunda` container built from `docker/compose.workflow.yml`). It is a separate test-only module because the end-to-end test needs both services in one JVM, which neither service can do without depending on the other. The services publish a plain jar (the main artifact, used by that module) and a runnable `*-exec.jar`. **`./mvnw clean verify` at the root now needs a running Docker daemon** (Testcontainers); exclude the module with `-pl '!services/messaging-e2e'` when Docker is not available.
+
+`workflow-orchestrator` is the reference slice for a **saga on Camunda 8 (Zeebe)**: a `friendship.created` event starts a `friend-backfill` process that fetches a friend's recent posts, bulk-inserts them into the feed, and confirms; if the confirm step finds the user blocked, the compensation deletes exactly what the workflow inserted. Rules the code follows:
+
+- **Zeebe holds all saga state.** No saga classes, no `saga_*` tables, no recovery job in the services: the orchestrator only starts instances (`InboxGuard` first) and serves jobs. Its own database has just `consumed_event`.
+- **One retry layer: Zeebe job retries.** The HTTP client has automatic retries switched off explicitly (Apache HttpClient retries by default, even on `503` + `Retry-After`, which would multiply every job attempt invisibly). Test `t9` checks the request count equals the job attempts.
+- **Three-way decision on a job failure** (`JobFailureHandler`): transient (timeout, 5xx, 408, 429) → `failJob` with one retry less; permanent (400, bug) → `failJob(retries=0)` → incident, no compensation; business rule (`409 USER_BLOCKED`) → `throwError` → BPMN error boundary → compensation.
+- **Compensation only undoes what the workflow created.** `feed_entry.created_by_workflow_key` (the process instance key) marks rows the workflow inserted with `INSERT ... ON CONFLICT (user_id, post_id) DO NOTHING`. A row the normal fan-out already wrote keeps `NULL`, so the compensating `DELETE ... WHERE created_by_workflow_key = ?` never touches it. Never resolve the collision by overwriting or deleting first.
+- **A BPMN compensation handler only runs for an activity that has completed.** So the business check lives in a step *after* `bulk-insert-feed` (`confirm-backfill`); if `bulk-insert-feed` itself threw the business error its handler would never run (verified on Zeebe 8.9.21).
+
+`friend-service` is now a real producer, same pattern as `post-service`: `POST /friendships` writes a `friendship` row and a `friend.friendship.created.v1` outbox row in one `@Transactional` (`CreateFriendshipUseCase`), and `OutboxPublisher` sends it. This is the same event `workflow-orchestrator` already consumed from tests only — the contract (topic name, `{friendshipId, userId, friendId, createdAt}` payload) needed no change on the orchestrator side.
+
+**Eureka:** every business service (`user-service`, `post-service`, `friend-service`, `feed-service`, `comment-service`, `notification-service`, `interaction-service`, `workflow-orchestrator`) now has `spring-cloud-starter-netflix-eureka-client` and registers with `eureka-server` (`eureka.client.service-url.defaultZone`, verified against a real Eureka registry). Registration failing does not block startup (client retries in the background); `api-gateway` still has no routes to use it (see section 8).
+
+#### Package layout of a service
+
+Every service uses the same layout under its root package `com.hwymin.<service>`. **A layer with nothing to hold is not created** (`post-service` has no `infrastructure/` and no `config/`; the orchestrator has no `api/`), and there are no placeholder classes to fill a layer. The layout is deliberately not split further (no `domain/aggregate` vs `domain/entity`).
+
+```
+com/hwymin/<service>/
+├── api/
+│   ├── controller/      # HTTP: validates the request, translates errors to status codes, decides nothing about the business
+│   └── dto/             # request / response records
+├── application/
+│   ├── usecase/         # one class per use case; the @Transactional boundary lives here
+│   └── command/         # only when a use case takes more than 3 parameters
+├── domain/
+│   ├── entity/          # JPA entities and their id classes
+│   ├── repository/      # Spring Data interfaces, plus plain interfaces for the ports below
+│   ├── event/           # contracts THIS service issues and owns (post-service: PostCreatedPayload)
+│   └── failure/, port/  # only where needed (orchestrator: the three failure types, WorkflowStarter)
+├── infrastructure/
+│   ├── persistence/     # implementations of domain ports (feed-service: FeedBackfillJdbcRepository)
+│   ├── messaging/       # Kafka listeners; dto/ = JSON shapes of OTHER services' events that we only read
+│   ├── client/          # outbound HTTP
+│   └── workflow/        # Zeebe: starter, JobFailureHandler, worker/
+└── config/              # @Configuration, @ConfigurationProperties
+```
+
+**Dependency rule.** `domain/` and `application/` must not depend on the same service's `api/` or `infrastructure/`; the reverse direction is free. `ArchitectureTest` in each service enforces it with ArchUnit (one test per direction; a new service changes a single constant). A consequence: a Kafka listener decodes the message and hands the use case plain values or a command, because the JSON shape of another service's event lives in `infrastructure/messaging/dto` and the use case may not see it. For the same reason `PostCreatedPayload` sits in `domain/event` (post-service issues and owns that contract) while `PostCreated` and `FriendshipCreated` sit in `infrastructure/messaging/dto` (someone else's contract that we merely read).
+
+**Why JPA is allowed in `domain/`.** This is a layered architecture with an enforced dependency direction, not "pure" clean architecture. `domain/` deliberately carries `jakarta.persistence` annotations and Spring Data repositories. The pure form needs a separate POJO domain model, a JPA entity, and mappers in both directions: it doubles the data-layer code and adds a layer where bugs breed (a forgotten field mapping, lost dirty checking, lazy loading), to buy the ability to swap the ORM, which will not happen in a 10-week project. The rule keeps what matters: business code does not know HTTP, Kafka, Zeebe or raw SQL.
+
+**Two ports, and why only two.** A port (an interface in `domain/` implemented in `infrastructure/`) exists only where the use case must call *out* to something whose technology would otherwise leak into it:
+
+- `FeedBackfillRepository` (`feed-service`): the backfill is raw SQL with rules that matter (`ON CONFLICT DO NOTHING`, delete only rows carrying the workflow's own key). The use case says *what* it needs; the SQL and its warning comments live in `FeedBackfillJdbcRepository`.
+- `WorkflowStarter` (`workflow-orchestrator`): Zeebe has its own vocabulary (message names, correlation keys, REST `409` vs gRPC `ALREADY_EXISTS`). `ZeebeWorkflowStarter` keeps all of it, so `StartBackfillUseCase` has no `io.camunda` import.
+
+Everything else is not wrapped on purpose. Spring Data repositories are already interfaces the use cases depend on; controllers and Kafka listeners are entry points, so they call *in* and the dependency already points the right way; the HTTP clients and the workers both live in `infrastructure/`, so no use case calls them. Do not add an interface just to have one.
 
 ### 4.4 `docker/`
 
-`docker-compose.yml` brings up the full local stack: postgres + config-server + eureka-server + redis + api-gateway. Startup order is driven by `depends_on` plus `healthcheck` (no `sleep`).
+The local stack is split into three compose files so each group can be started or stopped on its own (dev machines are RAM-limited): `compose.infra.yml`, `compose.messaging.yml`, `compose.workflow.yml`. All three share one project name and one network (`smbp-net`), so containers in one group reach the others by service name. Startup order inside a group is driven by `depends_on` plus `healthcheck` (no `sleep`). Every container has a `mem_limit`, and every published port is bound to `127.0.0.1`. See [docker/README.md](../docker/README.md) for commands, ports and measured RAM.
+
+**Never use `--remove-orphans` with these files**: with a shared project, it stops and removes the containers of the other groups.
+
+`config-server` needs the `ENCRYPT_KEY` environment variable (the symmetric key for `{cipher}` values). Put it in `docker/.env` (git-ignored). It is enforced twice, because neither check is Spring's default behaviour (see section 8): `compose.infra.yml` refuses to run **any** command without it (`${ENCRYPT_KEY:?...}`, so `config` and `down` need `docker/.env` too), and `config-server` itself (`EncryptKeyGuard`) refuses to start when the key is missing, blank, an unresolved placeholder or shorter than 32 characters. See [README.md](../README.md) for how to generate and set it.
 
 Note: images are built from **already-packaged jars**, so you must `package` before running `docker compose build`:
 
@@ -92,7 +162,7 @@ Note: images are built from **already-packaged jars**, so you must `package` bef
 ./mvnw -f infra/config-server/pom.xml clean package -DskipTests
 ./mvnw -f infra/eureka-server/pom.xml clean package -DskipTests
 ./mvnw -f infra/api-gateway/pom.xml   clean package -DskipTests
-docker compose -f docker/docker-compose.yml up -d --build
+docker compose -f docker/compose.infra.yml up -d --build
 ```
 
 ## 5. POM Principles
@@ -101,7 +171,7 @@ This is the easiest part to get wrong when extending the project, so read it bef
 
 1. **The root POM only aggregates.** It does not inherit Spring Boot and does not import a BOM. This keeps the root from imposing versions on every module.
 2. **Each module declares its own `<parent>` and dependencies.** There is no central internal BOM.
-3. **`library/*` POMs are standalone** — no `<parent>`, with `groupId`, `version`, and every dependency version declared explicitly. This is what makes reuse provable: `./mvnw -f library/hwymin-core/pom.xml clean verify` must work without the reactor.
+3. **`library/*` POMs are standalone** — no `<parent>`, with `groupId`, `version`, and every dependency version declared explicitly. This is what makes reuse provable: `./mvnw -f library/hwymin-common/pom.xml clean verify` must work without the reactor. A library that depends on another internal library (`hwymin-core` → `hwymin-common`) additionally needs that dependency **installed in the local repository** first (`clean install`) — `verify` does not install.
 4. **Service modules inherit `spring-boot-starter-parent`** with `java.version` set to 21.
 
 A consequence of (3): because there is no BOM, **every version must be written explicitly in the library POM**. That is the price of not tying a library to the consumer's Spring Boot — and it is also the root cause of version conflicts (see section 7).
@@ -147,23 +217,57 @@ The original Gradle build avoided this by importing the Spring Boot BOM to force
 
 When adding a new library, **always run `dependency:tree` to check that important artifacts** (`slf4j-api`, `jackson-*`, `spring-core`) have not been pulled down to an older version.
 
+**Other pins added when moving to Spring Boot 4.0.6.** Same root cause (no BOM, so the shallowest declaration wins). Each one is commented in `hwymin-core/pom.xml`:
+
+| Pinned | Why |
+|---|---|
+| `jackson-core` / `jackson-databind` 2.21.2, `jackson-annotations` 2.21 | `java-jwt` 4.5.0 pulls 2.15.4, which would run next to `jackson-datatype-*` 2.21.2 |
+| `jackson-dataformat-yaml` 2.21.2 | `swagger-core-jakarta` (via springdoc) pulls 2.21.1 |
+| `commons-lang3` 3.19.0 | `commons-text` 1.14.0 pulls 3.18.0 |
+| `spring-boot-web-server` 4.0.6 | `springdoc-openapi` 3.0.3 is built on Boot 4.0.5 |
+| `jakarta.validation-api` 3.1.1 | Hibernate Validator 9 needs 3.1; `swagger-core-jakarta` declares 3.0.2 |
+
+Spring Boot 4 also broke things that compile cleanly and only fail at runtime (or silently):
+
+- `RestClient.Builder` is no longer auto-configured through `starter-web`, so `hwymin-core` declares `spring-boot-starter-restclient` explicitly. Without it the context does not start.
+- `spring-boot-autoconfigure` no longer contains the JDBC / JPA / Flyway / Liquibase auto-configurations, so `@DisableDatabaseAutoConfig` excludes them **by class name** (see its Javadoc). A misspelled or moved name is silently ignored, so `DisableDatabaseAutoConfigTest` checks every name against the Spring Boot jars on each build — if it goes red after an upgrade, fix the names in the annotation.
+- `HttpHeaders` is no longer a `MultiValueMap` in Spring Framework 7 (`containsKey` became `containsHeader`).
+
+**Camunda 8.9 + Spring Boot 4 pitfalls** (all hit while building `workflow-orchestrator`; each fails at runtime or at deployment, not at compile time):
+
+- Use `io.camunda:camunda-spring-boot-starter` (the Boot 4 one). `-3-starter` is for Boot 3.5, `-4-starter` is an alias, `spring-boot-starter-camunda-sdk` is deprecated.
+- The Boot 4.0.6 BOM downgrades `httpclient5` (5.5.2), `httpcore5` (5.3.6) and `netty` (4.2.12) below what Camunda client 8.9.21 was built with (5.6.4 / 5.4.3 / 4.2.18): `NoSuchMethodError ...disableContentCompression()` when the client is created. Override the three properties in the service POM.
+- In BPMN, a `compensateEventDefinition` **must have an `id`**; without it Zeebe rejects the deployment with the useless message `value is null`. `association` elements must come after every flow element in the `<process>`.
+- `@JobWorker` classes and methods must be `public`: the SDK invokes them by reflection (`IllegalAccessException ... package access`).
+- SDK 8.9 sends commands over REST by default, so a duplicate message publish fails with an HTTP `409 ALREADY_EXISTS` (`ProblemException`), not a gRPC status. Handle both.
+- The classpath of `messaging-e2e` now contains the Camunda auto-configuration, so every other service started there needs `--camunda.client.enabled=false`.
+
 ## 8. Current State and Remaining Work
 
 **In place:**
 - A working three-layer reactor: `library` → `infra` → `services`.
 - `hwymin-common` (31 classes) and `hwymin-core` (49 classes), complete.
-- Three infrastructure services plus a full-stack docker compose file.
+- A single Spring Boot line (4.0.6) and a single artifact version (1.0.0-SNAPSHOT) across library and infra.
+- Three infrastructure services, plus the local stack split into three compose files (infra / messaging / workflow) that can be started independently.
+- All three services follow the same layered package layout, with the dependency direction enforced by one ArchUnit test per service (see 4.3).
+- `library/hwymin-messaging` and the `post-service` → Kafka → `feed-service` slice (transactional outbox, idempotent consumer, database per service), covered by four end-to-end tests.
+- `workflow-orchestrator`: a Zeebe workflow with compensation, three-way failure handling and a single retry layer, covered by six end-to-end tests on a real Camunda container plus unit tests for the decision tree.
 
-**Still inconsistent / to be resolved:**
+**Handled, worth remembering:**
+
+- **A `${VAR}` without a default in a yml file does not fail fast when the variable is missing.** `encrypt.key: ${ENCRYPT_KEY}` looked safe, but Boot's `Binder` (the `@ConfigurationProperties` path) and `Environment.resolvePlaceholders` leave an unresolvable placeholder as plain text (`Environment.getProperty` throws instead; measured on Boot 4.0.6 / Spring 7.0.7). So `config-server` started and encrypted with the literal string `${ENCRYPT_KEY}` as its key. Verified: a ciphertext produced by an instance started without the variable decrypts with `Encryptors.text("${ENCRYPT_KEY}", "deadbeef")`, while an empty or any other key fails, so anyone could decrypt what it encrypted. It is now blocked in two layers: `EncryptKeyGuard` in `config-server` (application level, also protects runs outside Docker; refuses a missing, blank, unresolved or under-32-character key and never prints the key) and `${ENCRYPT_KEY:?...}` in `compose.infra.yml` (earlier and clearer error, at the cost that every compose command on that file needs `docker/.env`). **Lesson for every `${VAR}` in a yml file:** "no default" is not a guarantee. Validate sensitive values explicitly.
+
+**Still to do:**
 
 | Issue | Detail |
 |---|---|
-| Spring Boot split across layers | Library uses 3.5.7, infra uses 4.0.6. The README says 3.5.7, so it no longer matches reality. A direction needs to be chosen. |
-| Artifact versions differ | Library is `1.0.0-SNAPSHOT`, infra is `0.0.1-SNAPSHOT`. |
-| `config-server` test needs network | The `contextLoads` test boots the app, which clones the config git repo. CI without credentials will fail and turn the whole reactor red. |
-| Secret in the repo | `infra/config-server/.../application.yml` contains a base64 `encrypt.key` (decodes to a password). Should move to an environment variable. |
-| Inconsistent jib image tags | `api-gateway`/`config-server` are tagged `:s11`, `eureka-server` has no tag. |
-| Tutorial leftovers in api-gateway | `info.app.description` still says "Eazy Bank", there is an unused `accounts-circuit-breaker`, and the logger `com.hwymin.api-gateway` is misspelled (should be `apigateway`). |
+| **Jackson 2 vs Jackson 3 — HIGH, silent** | Spring Boot 4 uses Jackson 3 (`tools.jackson`) for Spring MVC; `hwymin-common` / `hwymin-core` still use Jackson 2 (`com.fasterxml`). Every `ObjectMapper` setting in `hwymin-core` (date formats, `NON_EMPTY`, naming strategy, modules) therefore **silently does not apply** to the JSON a service returns over REST. It compiles, the context boots, and the response body is simply formatted differently from what the library intends. A smoke test showed both beans side by side: `objectMapper` (Jackson 2, library) and `jacksonJsonMapper` (Jackson 3, Boot). Fix by moving the library's JSON configuration and `JsonUtils` to Jackson 3, or by wiring MVC to the library's Jackson 2 mapper through Boot's Jackson 2 compatibility module. **Do this before the first service returns JSON to a client.** |
+| Rotate `ENCRYPT_KEY` | The old `encrypt.key` was committed to git and must be treated as leaked. Rotate it and re-encrypt every `{cipher}` value in the private config repo (both outside this repo). |
+| Libraries are almost untested | `hwymin-core` has one test, `DisableDatabaseAutoConfigTest`, which guards the `excludeName` list of `@DisableDatabaseAutoConfig` against Spring Boot renaming or moving those classes. Everything else in `hwymin-common` / `hwymin-core` has no tests yet, so `verify` otherwise proves only compile and packaging. `jasypt-spring-boot` 3.0.5 is kept but its encryption path was not exercised on Boot 4. |
+| Kafka listeners drop a record after the default retries | `feed-service` and `workflow-orchestrator` use Spring Kafka's default error handler: a failing record is retried a few times and then skipped. If Zeebe is down long enough, a `FriendshipCreated` event is lost. Production needs a dead-letter topic (`DeadLetterPublishingRecoverer`). |
+| Workflow and messaging stacks are DEV configuration | Zeebe runs one node with `partitionCount=1` / `replicationFactor=1` (**production must be 3**), storage is H2 instead of Elasticsearch/OpenSearch/PostgreSQL, and the Camunda API is open (`unprotectedApi`, demo user) behind `127.0.0.1` only. Kafka is a single broker with every replication factor 1. |
+| `api-gateway` has no routes | `routeConfig()` returns an empty `RouteLocator`; the tutorial routes were removed. All business services now register with Eureka, so routes can use `lb://<service>` once added. `FallbackController`, `defaultCustomizer`, `redisRateLimiter` and `userKeyResolver` are kept for that. |
+| `user-service`, `comment-service`, `notification-service` are empty shells | Module + `Application` class + `application.yml` + own database exist (per the MSS_G7 diagram), but no entity/controller/use case yet. `interaction-service` also has no datasource/Flyway/Kafka wired — the diagram itself marks its port and database "TBD". |
 
 ## 9. Common Commands
 
@@ -171,8 +275,10 @@ When adding a new library, **always run `dependency:tree` to check that importan
 # Build the whole reactor
 ./mvnw -B -ntp clean verify
 
-# Build a single library (proves the POM is standalone)
-./mvnw -B -ntp -f library/hwymin-core/pom.xml clean verify
+# Build the libraries outside the reactor (proves each POM is standalone).
+# hwymin-core depends on hwymin-common, so hwymin-common must be INSTALLED first.
+./mvnw -B -ntp -f library/hwymin-common/pom.xml clean install
+./mvnw -B -ntp -f library/hwymin-core/pom.xml   clean verify
 
 # Build a single infrastructure service
 ./mvnw -B -ntp -f infra/api-gateway/pom.xml clean package
@@ -180,13 +286,15 @@ When adding a new library, **always run `dependency:tree` to check that importan
 # Inspect a module's dependency tree
 ./mvnw -B -ntp -f library/hwymin-core/pom.xml dependency:tree
 
-# Bring up local infrastructure
-docker compose -f docker/docker-compose.yml up -d --build
+# Bring up the local stack, one group at a time (see docker/README.md)
+docker compose -f docker/compose.infra.yml     up -d --build
+docker compose -f docker/compose.messaging.yml up -d
+docker compose -f docker/compose.workflow.yml  up -d
 ```
 
 ## 10. Conventions When Adding Code
 
-- **Never commit credentials** to `application.yaml`, `.env`, `docker-compose.yml`, or CI config. Use environment variables.
+- **Never commit credentials** to `application.yaml`, `.env`, `docker/compose.*.yml`, or CI config. Use environment variables.
 - **Never leave secrets in source.** The `.env` file is for local machines only and must stay in `.gitignore`.
 - **Libraries do not read configuration files.** Defaults belong in `@ConfigurationProperties` under their own prefix (`backend.*`, `http.client.*`, `rest.client.*`); consumers override as needed.
 - **UTF-8 encoding, LF line endings** for Java files (see `.gitattributes`).

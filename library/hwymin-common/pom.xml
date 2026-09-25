@@ -23,15 +23,15 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
         <!-- Dependency versions are owned by this library. -->
-        <commons-lang3.version>3.17.0</commons-lang3.version>
-        <jackson.version>2.19.2</jackson.version>
+        <commons-lang3.version>3.19.0</commons-lang3.version>
+        <jackson.version>2.21.2</jackson.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <slf4j.version>2.0.17</slf4j.version>
-        <spring-boot.version>3.5.7</spring-boot.version>
-        <spring-framework.version>6.2.12</spring-framework.version>
-        <hibernate.version>6.6.33.Final</hibernate.version>
+        <spring-boot.version>4.0.6</spring-boot.version>
+        <spring-framework.version>7.0.7</spring-framework.version>
+        <jakarta-persistence.version>3.2.0</jakarta-persistence.version>
         <lombok.version>1.18.42</lombok.version>
-        <logback.version>1.5.20</logback.version>
+        <logback.version>1.5.32</logback.version>
         <commons-io.version>2.19.0</commons-io.version>
 
         <!-- Build plugin versions are owned by this library. -->
@@ -102,11 +102,14 @@
             <version>${spring-framework.version}</version>
         </dependency>
 
-        <!-- Hibernate Core -->
+        <!--
+            Chỉ để TreeData dùng @MappedSuperclass / @Transient. Không kéo Hibernate vào consumer:
+            service nào dùng JPA thật thì tự khai báo Hibernate của nó.
+        -->
         <dependency>
-            <groupId>org.hibernate.orm</groupId>
-            <artifactId>hibernate-core</artifactId>
-            <version>${hibernate.version}</version>
+            <groupId>jakarta.persistence</groupId>
+            <artifactId>jakarta.persistence-api</artifactId>
+            <version>${jakarta-persistence.version}</version>
         </dependency>
 
         <!-- Validation -->

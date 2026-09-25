@@ -1,0 +1,28 @@
+# Cổng 8007 lấy tạm theo sơ đồ MSS_G7, nhưng chính sơ đồ đó ghi "PORT / DB TBD" cho service này - coi cổng này là
+# CHƯA CHỐT, đổi khi có quyết định thật. Chưa có datasource/Flyway/Kafka vì DB "TBD".
+server:
+  port: 8007
+
+spring:
+  application:
+    name: interaction-service
+  config:
+    # optional: không có config-server thì bỏ qua và dùng cấu hình local bên dưới (service không phụ thuộc config-server).
+    # Cùng docker/.env khi chạy từ repo root hoặc thư mục module (IDE / Maven).
+    import:
+      - "optional:file:./docker/.env[.properties]"
+      - "optional:file:../../docker/.env[.properties]"
+      - "optional:configserver:http://localhost:8071/"
+
+eureka:
+  client:
+    service-url:
+      # Cổng eureka-server (mặc định 8070, xem docker/compose.infra.yml). Service không phụ thuộc Eureka để chạy -
+      # đăng ký thất bại chỉ log WARN, không chặn khởi động (client tự retry nền).
+      defaultZone: http://localhost:${EUREKA_SERVER_PORT:8070}/eureka/
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

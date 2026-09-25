@@ -1,6 +1,11 @@
 spring:
   application:
     name: config-server
+  config:
+    # Cùng docker/.env khi chạy từ repo root hoặc thư mục module (IDE / Maven).
+    import:
+      - "optional:file:./docker/.env[.properties]"
+      - "optional:file:../../docker/.env[.properties]"
   profiles:
     active: git
   #    active: native
@@ -57,4 +62,7 @@ logging:
   level:
     org.springframework.core.env: DEBUG
 encrypt:
-  key: aGF2YW5odXk3OAo=
+  # Khoá đối xứng mã hoá/giải mã {cipher}. KHÔNG commit giá trị vào đây - đặt ENCRYPT_KEY trong docker/.env
+  # (docker compose: đặt trong docker/.env). Không có default. Thiếu biến thì Spring Boot KHÔNG tự báo lỗi (nó dùng chính
+  # chuỗi "${ENCRYPT_KEY}" làm khoá); EncryptKeyGuard chặn khởi động nếu khoá thiếu / rỗng / placeholder / ngắn hơn 32 ký tự.
+  key: ${ENCRYPT_KEY}

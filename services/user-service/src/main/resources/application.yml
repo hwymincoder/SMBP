@@ -1,0 +1,36 @@
+server:
+  port: 8001
+
+spring:
+  application:
+    name: user-service
+  config:
+    # optional: không có config-server thì bỏ qua và dùng cấu hình local bên dưới (service không phụ thuộc config-server).
+    # Cùng docker/.env khi chạy từ repo root hoặc thư mục module (IDE / Maven).
+    import:
+      - "optional:file:./docker/.env[.properties]"
+      - "optional:file:../../docker/.env[.properties]"
+      - "optional:configserver:http://localhost:8071/"
+  datasource:
+    # Database RIÊNG của service này. Cổng/tài khoản lấy từ docker/.env (mật khẩu không có mặc định, không commit).
+    url: jdbc:postgresql://localhost:${DB_PORT:5432}/userdb
+    username: ${DB_USER:smbp}
+    password: ${DB_PASSWORD:}
+  flyway:
+    # Tách thư mục theo service để hai service chạy chung classpath (messaging-e2e) không đụng phiên bản V1 của nhau.
+    locations: classpath:db/migration/user
+  jpa:
+    open-in-view: false
+
+eureka:
+  client:
+    service-url:
+      # Cổng eureka-server (mặc định 8070, xem docker/compose.infra.yml). Service không phụ thuộc Eureka để chạy -
+      # đăng ký thất bại chỉ log WARN, không chặn khởi động (client tự retry nền).
+      defaultZone: http://localhost:${EUREKA_SERVER_PORT:8070}/eureka/
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

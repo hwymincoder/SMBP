@@ -88,7 +88,7 @@ public final class HttpUtils {
      * @return true if the response contains binary data or media files, false otherwise
      */
     public static boolean isBinaryOrMediaResponse(HttpHeaders httpHeaders) {
-        if (httpHeaders == null || !httpHeaders.containsKey(HttpHeaders.CONTENT_TYPE)) {
+        if (httpHeaders == null || !httpHeaders.containsHeader(HttpHeaders.CONTENT_TYPE)) {
             return false;
         }
         
@@ -138,10 +138,10 @@ public final class HttpUtils {
                                               @Nullable MediaType contentType,
                                               @Nullable List<MediaType> accept) {
         HttpHeaders h = (headers == null ? new HttpHeaders() : headers);
-        if (contentType != null && !h.containsKey(HttpHeaders.CONTENT_TYPE)) {
+        if (contentType != null && !h.containsHeader(HttpHeaders.CONTENT_TYPE)) {
             h.setContentType(contentType);
         }
-        if (accept != null && !accept.isEmpty() && !h.containsKey(HttpHeaders.ACCEPT)) {
+        if (accept != null && !accept.isEmpty() && !h.containsHeader(HttpHeaders.ACCEPT)) {
             h.setAccept(accept);
         }
         return h;
@@ -152,7 +152,7 @@ public final class HttpUtils {
      */
     public static HttpHeaders contentTypeIfMissing(@Nullable HttpHeaders headers, MediaType contentType) {
         HttpHeaders h = (headers == null ? new HttpHeaders() : headers);
-        if (!h.containsKey(HttpHeaders.CONTENT_TYPE)) {
+        if (!h.containsHeader(HttpHeaders.CONTENT_TYPE)) {
             h.setContentType(contentType);
         }
         return h;
@@ -163,7 +163,7 @@ public final class HttpUtils {
      */
     public static HttpHeaders acceptIfMissing(@Nullable HttpHeaders headers, MediaType... accept) {
         HttpHeaders h = (headers == null ? new HttpHeaders() : headers);
-        if (accept != null && accept.length > 0 && !h.containsKey(HttpHeaders.ACCEPT)) {
+        if (accept != null && accept.length > 0 && !h.containsHeader(HttpHeaders.ACCEPT)) {
             h.setAccept(List.of(accept));
         }
         return h;
