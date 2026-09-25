@@ -30,6 +30,16 @@ cp docker/.env.example docker/.env     # rồi sửa ENCRYPT_KEY. docker/.env đ
 - `.env.example` đặt `DB_PORT=15432` vì máy dev này đã có PostgreSQL cài sẵn giữ cổng 5432. Nếu `DB_PORT` không được đặt, compose dùng 5432.
 - Jar phải build sẵn trước khi build image infra (`./mvnw -f infra/<module>/pom.xml clean package -DskipTests` cho config-server, eureka-server, api-gateway).
 
+## Dùng chung cấu hình với app local
+
+Các service trong `services/` và `infra/` tự đọc `docker/.env` bằng `spring.config.import` của Spring Boot, khi chạy từ repo root hoặc thư mục module (ví dụ `services/feed-service`). Trong IntelliJ, đặt Working directory là `$PROJECT_DIR$` hoặc thư mục module; không cần đặt `$env:` trong PowerShell hay Environment variables trong IDE.
+
+Dùng `KEY=value` một dòng, không dấu nháy, không `export`, không comment cuối dòng. Dùng giá trị literal; tránh `$`, backslash và các giá trị cần escape vì Compose và Java Properties xử lý khác nhau. Giữ nguyên khoá `ENCRYPT_KEY` đang dùng. Biến môi trường/đối số đã đặt trước đó vẫn có ưu tiên cao hơn file; bỏ các giá trị cũ và restart service sau khi sửa `.env`.
+
+`DB_PASSWORD` phải khớp mật khẩu PostgreSQL hiện có. Sửa `.env` không đổi mật khẩu trong volume đã khởi tạo; lỗi `28P01` là xác thực thất bại. Đồng bộ file với mật khẩu database hiện tại, không cần xoá volume. Trong container, Compose truyền các giá trị cần thiết qua `environment`; không cần copy `.env` vào image.
+
+Tham khảo: [Spring Boot — nhập cấu hình ngoài](https://docs.spring.io/spring-boot/reference/features/external-config.html), [Docker Compose — đọc biến từ .env](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/).
+
 ## Bật / tắt từng nhóm
 
 Thứ tự khuyến nghị: **infra → messaging → workflow**. Các nhóm không phụ thuộc nhau lúc khởi động, nên bật riêng nhóm nào cần cũng được. Tắt theo thứ tự ngược lại.

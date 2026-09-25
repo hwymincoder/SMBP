@@ -42,9 +42,9 @@ public class EncryptKeyGuard implements InitializingBean {
 	/** {@code openssl rand -base64 32} cho ra 44 ký tự; khoá cũ đã bị lộ chỉ có 16. */
 	static final int MIN_LENGTH = 32;
 
-	private static final String HOW_TO_FIX = "Set the ENCRYPT_KEY environment variable to a random key of at least "
+	private static final String HOW_TO_FIX = "Set ENCRYPT_KEY in docker/.env to a random key of at least "
 			+ MIN_LENGTH + " characters (generate one with: openssl rand -base64 32). "
-			+ "With Docker Compose, put it in docker/.env - see docker/README.md.";
+			+ "Local services and Docker Compose read this file - see docker/README.md.";
 
 	private final Environment environment;
 
@@ -68,7 +68,7 @@ public class EncryptKeyGuard implements InitializingBean {
 		}
 		if (key.startsWith("${")) {
 			return "config-server refuses to start: " + PROPERTY
-					+ " is an unresolved placeholder (the ENCRYPT_KEY environment variable is not set).";
+					+ " is an unresolved placeholder (ENCRYPT_KEY is not configured).";
 		}
 		if (key.length() < MIN_LENGTH) {
 			return "config-server refuses to start: " + PROPERTY + " is shorter than " + MIN_LENGTH + " characters.";

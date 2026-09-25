@@ -1,7 +1,7 @@
 server:
   # Không có dòng này thì chạy ngoài Docker (không có SERVER_PORT) sẽ rơi về cổng mặc định 8080 của Spring Boot,
   # lệch với cổng 8070 mà mọi service khác đang trỏ tới (eureka.client.service-url.defaultZone).
-  port: ${SERVER_PORT:8070}
+  port: ${SERVER_PORT:${EUREKA_SERVER_PORT:8070}}
 
 spring:
   application:
@@ -10,7 +10,11 @@ spring:
     config:
       name: "eureka-server"
   config:
-    import: "optional:configserver:http://localhost:8071/"
+    # Cùng docker/.env khi chạy từ repo root hoặc thư mục module (IDE / Maven).
+    import:
+      - "optional:file:./docker/.env[.properties]"
+      - "optional:file:../../docker/.env[.properties]"
+      - "optional:configserver:http://localhost:8071/"
 
 eureka:
   server:

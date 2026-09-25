@@ -2,7 +2,11 @@ spring:
   application:
     name: api-gateway
   config:
-    import: "optional:configserver:http://localhost:8071/"
+    # Cùng docker/.env khi chạy từ repo root hoặc thư mục module (IDE / Maven).
+    import:
+      - "optional:file:./docker/.env[.properties]"
+      - "optional:file:../../docker/.env[.properties]"
+      - "optional:configserver:http://localhost:8071/"
 
   cloud:
     gateway:

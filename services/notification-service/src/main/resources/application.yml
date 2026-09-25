@@ -6,7 +6,11 @@ spring:
     name: notification-service
   config:
     # optional: không có config-server thì bỏ qua và dùng cấu hình local bên dưới (service không phụ thuộc config-server).
-    import: "optional:configserver:http://localhost:8071/"
+    # Cùng docker/.env khi chạy từ repo root hoặc thư mục module (IDE / Maven).
+    import:
+      - "optional:file:./docker/.env[.properties]"
+      - "optional:file:../../docker/.env[.properties]"
+      - "optional:configserver:http://localhost:8071/"
   datasource:
     # Database RIÊNG của service này. Cổng/tài khoản lấy từ docker/.env (mật khẩu không có mặc định, không commit).
     url: jdbc:postgresql://localhost:${DB_PORT:5432}/notificationdb

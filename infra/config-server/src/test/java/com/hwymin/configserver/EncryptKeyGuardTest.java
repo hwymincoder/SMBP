@@ -98,8 +98,8 @@ class EncryptKeyGuardTest {
 	}
 
 	/**
-	 * Khởi động config-server thật với encrypt.key truyền qua command line (ưu tiên cao hơn application.yml).
-	 * Bỏ nguồn biến môi trường hệ thống để biến ENCRYPT_KEY thật trên máy dev/CI không làm "${ENCRYPT_KEY}" tự phân
+	 * Khởi động config-server thật với cấu hình test riêng và encrypt.key truyền qua command line.
+	 * Bỏ nguồn biến môi trường hệ thống và cấu hình local để ENCRYPT_KEY thật không làm "${ENCRYPT_KEY}" tự phân
 	 * giải, khiến ca placeholder chưa phân giải thành không xác định.
 	 */
 	private static ConfigurableApplicationContext start(String encryptKey) {
@@ -109,6 +109,7 @@ class EncryptKeyGuardTest {
 				.web(WebApplicationType.SERVLET)
 				.environment(environment)
 				.run("--server.port=0",
+						"--spring.config.location=classpath:encrypt-key-guard.properties",
 						"--spring.cloud.config.server.git.clone-on-start=false",
 						"--encrypt.key=" + encryptKey);
 	}
