@@ -1,11 +1,19 @@
 package com.hwymin.notification;
 
+import com.hwymin.messaging.inbox.ConsumedEvent;
+import com.hwymin.messaging.inbox.ConsumedEventRepository;
+import com.hwymin.messaging.inbox.InboxConfiguration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
-// Khung rỗng: chưa có entity/repository/inbox nào. Service này chỉ NHẬN event (không phát), nên khi viết use case
-// thật: @Import(InboxConfiguration.class) + @EntityScan/@EnableJpaRepositories, theo đúng mẫu FeedServiceApplication.
 @SpringBootApplication
+// Consumer: bật InboxGuard. Service chỉ nhận event nên KHÔNG import OutboxConfiguration (mẫu FeedServiceApplication).
+@Import(InboxConfiguration.class)
+@EntityScan(basePackageClasses = ConsumedEvent.class)
+@EnableJpaRepositories(basePackageClasses = ConsumedEventRepository.class)
 public class NotificationServiceApplication {
 
 	public static void main(String[] args) {
