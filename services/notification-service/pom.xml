@@ -53,6 +53,12 @@
             <artifactId>spring-boot-starter-kafka</artifactId>
         </dependency>
 
+        <!-- Gửi email OTP xác minh (dev: Mailpit trong docker/compose.messaging.yml). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- Schema chỉ do Flyway quản lý. Flyway 10+ cần module riêng cho từng loại DB. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -90,8 +96,13 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- Chưa thêm test kiến trúc (ArchUnit) ở đây: chưa có package api/application/domain/infrastructure nào để kiểm.
-             Copy ArchitectureTest từ post-service (đổi hằng số BASE) ngay khi thêm class đầu tiên vào 4 tầng đó. -->
+        <!-- Test kiến trúc (xem ArchitectureTest), giống post-service. -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <version>${archunit.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <dependencyManagement>

@@ -16,7 +16,7 @@
     <artifactId>user-service</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <name>user-service</name>
-    <description>Khung rỗng (chưa có nghiệp vụ): Auth, Profile, User Type - theo sơ đồ MSS_G7</description>
+    <description>Auth (đăng ký, OTP, JWT access + refresh token, quên mật khẩu) và hồ sơ người dùng. Producer user.verification.requested.v1, user.passwordreset.requested.v1</description>
 
     <properties>
         <java.version>21</java.version>
@@ -25,13 +25,18 @@
         <!-- ArchUnit không nằm trong BOM của Spring Boot nên phải ghi version. 1.5.0 đã kiểm chứng chạy được với
              JUnit Jupiter/Platform 6.0.3 (do Boot 4.0.6 quản lý) trên Java 21 - xem post-service. -->
         <archunit.version>1.5.0</archunit.version>
+        <!-- Ký/kiểm JWT RS256 + xuất JWKS. Ghi version vì BOM của Boot 4.0.6 không quản lý thư viện này. -->
+        <nimbus-jose-jwt.version>10.4</nimbus-jose-jwt.version>
     </properties>
 
-    <!--
-        Không có dependency Kafka/hwymin-messaging: sơ đồ MSS_G7 không vẽ User Service nối vào Domain Event Bus.
-        Thêm khi thật sự cần publish/consume event.
-    -->
     <dependencies>
+        <!-- Producer: OutboxRecorder + OutboxPublisher phát user.verification.requested.v1 cho notification-service. -->
+        <dependency>
+            <groupId>com.hwymin</groupId>
+            <artifactId>hwymin-messaging</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
@@ -43,6 +48,29 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
+
+        <!-- OTP xác minh email nằm trong Redis (TTL tự hết hạn), không nằm trong userdb. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
+        <!-- Chỉ lấy BCryptPasswordEncoder. Cố ý KHÔNG dùng spring-boot-starter-security: starter đó tự khoá mọi endpoint. -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+
+        <!-- Access token là JWT RS256; service khác kiểm chữ ký bằng public key lấy từ /.well-known/jwks.json. -->
+        <dependency>
+            <groupId>com.nimbusds</groupId>
+            <artifactId>nimbus-jose-jwt</artifactId>
+            <version>${nimbus-jose-jwt.version}</version>
         </dependency>
 
         <!-- Schema chỉ do Flyway quản lý. Flyway 10+ cần module riêng cho từng loại DB. -->
@@ -82,8 +110,13 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- Chưa thêm test kiến trúc (ArchUnit) ở đây: chưa có package api/application/domain/infrastructure nào để kiểm.
-             Copy ArchitectureTest từ post-service (đổi hằng số BASE) ngay khi thêm class đầu tiên vào 4 tầng đó. -->
+        <!-- Test kiến trúc (xem ArchitectureTest), giống post-service. -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <version>${archunit.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <dependencyManagement>

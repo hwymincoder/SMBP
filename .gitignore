@@ -6,7 +6,8 @@ target/
 *.iws
 *.iml
 *.ipr
-.vscode/
+.vscode/*
+!.vscode/launch.json
 .classpath
 .project
 .settings/

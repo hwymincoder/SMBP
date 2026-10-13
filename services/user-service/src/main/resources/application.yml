@@ -21,6 +21,19 @@ spring:
     locations: classpath:db/migration/user
   jpa:
     open-in-view: false
+  kafka:
+    bootstrap-servers: localhost:${KAFKA_PORT:29092}
+    producer:
+      # Chỉ coi là đã gửi khi mọi replica đồng bộ đã nhận; publisher chỉ đánh dấu published_at sau khi có ack này.
+      acks: all
+    consumer:
+      # Group mới (chưa có offset) đọc từ đầu topic: an toàn vì xử lý lại event không đổi kết quả.
+      auto-offset-reset: earliest
+  data:
+    redis:
+      # Dùng chung Redis của docker/compose.infra.yml với api-gateway; mọi key của service này có tiền tố "user:".
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
 
 eureka:
   client:

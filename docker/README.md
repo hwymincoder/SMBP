@@ -70,6 +70,8 @@ docker compose -f docker/compose.infra.yml     down
 | api-gateway | 8072 | |
 | kafka | 29092 (`KAFKA_PORT`) | cho app chạy trên host; trong network dùng `kafka:9092` |
 | kafka-ui | 8090 | http://localhost:8090 |
+| mailpit — SMTP | 1025 (`MAIL_PORT`) | notification-service gửi email OTP vào đây |
+| mailpit — web | 8025 (`MAILPIT_UI_PORT`) | http://localhost:8025, xem email đã "gửi" |
 | zeebe — Operate + REST | 8080 | http://localhost:8080/operate (đăng nhập `CAMUNDA_DEMO_*`) |
 | zeebe — gRPC | 26500 | client Zeebe |
 | zeebe — management | 9600 | `/actuator/health` |
