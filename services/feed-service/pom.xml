@@ -34,6 +34,24 @@
             <version>1.0.0-SNAPSHOT</version>
         </dependency>
 
+        <!-- Opt-in HTTP/MVC support. common is provided transitively by core. -->
+        <dependency>
+            <groupId>com.hwymin</groupId>
+            <artifactId>hwymin-core</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+            <exclusions>
+                <!-- Feed does not activate core's encryption or Swagger configuration. -->
+                <exclusion>
+                    <groupId>com.github.ulisesbocchio</groupId>
+                    <artifactId>jasypt-spring-boot-starter</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.springdoc</groupId>
+                    <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>

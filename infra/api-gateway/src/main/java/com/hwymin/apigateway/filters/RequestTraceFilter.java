@@ -3,7 +3,6 @@ package com.hwymin.apigateway.filters;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.annotation.Order;
@@ -20,28 +19,30 @@ public class RequestTraceFilter implements GlobalFilter {
 
     private static final Logger logger = LoggerFactory.getLogger(RequestTraceFilter.class);
 
-    @Autowired
-    private FilterUtility filterUtility;
+    private final FilterUtility filterUtility;
+
+    public RequestTraceFilter(FilterUtility filterUtility) {
+        this.filterUtility = filterUtility;
+    }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         HttpHeaders requestHeaders = exchange.getRequest().getHeaders();
-        if (isCorrelationIdPresent(requestHeaders)) {
-            logger.debug("hwymin-correlation-id found in RequestTraceFilter : {}",
-                    filterUtility.getCorrelationId(requestHeaders));
+        String correlationId = filterUtility.getCorrelationId(requestHeaders);
+        if (correlationId == null || correlationId.isBlank()) {
+            correlationId = UUID.randomUUID().toString();
+            exchange = filterUtility.setCorrelationId(exchange, correlationId);
+            logger.debug("hwymin-correlation-id generated in RequestTraceFilter : {}", correlationId);
         } else {
-            String correlationID = generateCorrelationId();
-            exchange = filterUtility.setCorrelationId(exchange, correlationID);
-            logger.debug("hwymin-correlation-id generated in RequestTraceFilter : {}", correlationID);
+            logger.debug("hwymin-correlation-id found in RequestTraceFilter : {}", correlationId);
         }
-        return chain.filter(exchange);
-    }
 
-    private boolean isCorrelationIdPresent(HttpHeaders requestHeaders) {
-        return filterUtility.getCorrelationId(requestHeaders) != null;
-    }
-
-    private String generateCorrelationId() {
-        return UUID.randomUUID().toString();
+        ServerWebExchange tracedExchange = exchange;
+        String responseCorrelationId = correlationId;
+        tracedExchange.getResponse().beforeCommit(() -> {
+            tracedExchange.getResponse().getHeaders().set(FilterUtility.CORRELATION_ID, responseCorrelationId);
+            return Mono.empty();
+        });
+        return chain.filter(tracedExchange);
     }
 }

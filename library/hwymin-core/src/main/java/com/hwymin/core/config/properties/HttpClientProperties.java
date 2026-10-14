@@ -22,6 +22,11 @@ public class HttpClientProperties {
      * Turn on/off Apache HttpClient beans.
      */
     private boolean enabled = true;
+
+    /**
+     * Retry belongs to the caller so that an HTTP request is not repeated without its knowledge.
+     */
+    private boolean automaticRetriesEnabled = false;
     
     /**
      * Max pooled connections across all routes.

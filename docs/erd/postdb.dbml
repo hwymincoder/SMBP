@@ -1,0 +1,91 @@
+// Paste this file into https://dbdiagram.io to render the proposed Post Service ERD.
+// postdb is a separate PostgreSQL database. This is a target model, not an applied migration.
+Project SMBP_Post_Service {
+  database_type: 'PostgreSQL'
+  Note: 'Proposed postdb model. UUIDs from other services have no foreign keys.'
+}
+
+Table post {
+  id uuid [pk]
+  author_id uuid [not null, note: 'User Service ID; no cross-database FK']
+  content text [not null]
+  visibility varchar(16) [not null, default: 'PUBLIC', note: 'PUBLIC, FRIENDS, PRIVATE']
+  status varchar(16) [not null, default: 'ACTIVE', note: 'ACTIVE, DELETED']
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  deleted_at timestamptz
+
+  indexes {
+    (author_id, created_at, id) [name: 'post_author_created_idx', note: 'Descending time and ID; active posts only in SQL migration']
+    (created_at, id) [name: 'post_public_created_idx', note: 'Descending time and ID; public active posts only in SQL migration']
+  }
+}
+
+Table post_media {
+  id uuid [pk]
+  post_id uuid [not null]
+  display_order smallint [not null]
+  object_key text [not null, note: 'Stable storage key; signed URL is generated for responses']
+  mime_type varchar(64) [not null]
+  size_bytes bigint [not null]
+  width_px integer
+  height_px integer
+  created_at timestamptz [not null]
+
+  indexes {
+    (post_id, display_order) [unique, name: 'post_media_order_uq']
+  }
+}
+
+Table story {
+  id uuid [pk]
+  author_id uuid [not null, note: 'User Service ID; no cross-database FK']
+  object_key text [not null]
+  caption text
+  created_at timestamptz [not null]
+  expires_at timestamptz [not null, note: 'Exactly 24 hours after created_at']
+  deleted_at timestamptz
+
+  indexes {
+    (author_id, expires_at) [name: 'story_author_active_idx', note: 'Descending expiry; non-deleted stories only in SQL migration']
+  }
+}
+
+Table post_stats {
+  post_id uuid [pk]
+  reaction_count bigint [not null, default: 0]
+  comment_count bigint [not null, default: 0]
+  share_count bigint [not null, default: 0]
+  updated_at timestamptz [not null]
+  Note: 'Derived counters updated from events; may lag the source services.'
+}
+
+Table outbox_event {
+  id uuid [pk]
+  aggregate_type text [not null]
+  aggregate_id text [not null, note: 'Logical aggregate ID; intentionally not a foreign key']
+  event_type text [not null]
+  partition_key text [not null]
+  payload jsonb [not null]
+  occurred_at timestamptz [not null]
+  published_at timestamptz
+  attempts integer [not null, default: 0]
+
+  indexes {
+    (occurred_at, id) [name: 'outbox_event_unpublished_idx', note: 'Partial: WHERE published_at IS NULL in current migration']
+  }
+}
+
+Table consumed_event {
+  event_id uuid [not null]
+  consumer text [not null]
+  consumed_at timestamptz [not null]
+  Note: 'Proposed in postdb when Post consumes comment and reaction events.'
+
+  indexes {
+    (event_id, consumer) [pk]
+  }
+}
+
+Ref: post_media.post_id > post.id [delete: cascade]
+Ref: post.id - post_stats.post_id [delete: cascade]

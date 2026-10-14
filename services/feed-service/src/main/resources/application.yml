@@ -39,3 +39,13 @@ management:
     web:
       exposure:
         include: health,info
+
+# Outbound HTTP for future batch calls to Post/User. Retry is handled by each caller.
+http:
+  client:
+    max-total: 50
+    max-per-route: 10
+    connect-timeout: 2s
+    connection-request-timeout: 2s
+    response-timeout: 3s
+    automatic-retries-enabled: false

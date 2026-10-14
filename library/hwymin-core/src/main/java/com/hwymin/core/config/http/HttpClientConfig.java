@@ -7,6 +7,7 @@ import org.apache.hc.client5.http.ConnectionKeepAliveStrategy;
 import org.apache.hc.client5.http.config.ConnectionConfig;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
@@ -97,13 +98,16 @@ public class HttpClientConfig {
                 .setResponseTimeout(toTimeout(httpClientProperties.getResponseTimeout()))
                 .build();
         
-        return HttpClients.custom()
+        HttpClientBuilder builder = HttpClients.custom()
                 .setConnectionManager(cm)
                 .setDefaultRequestConfig(requestConfig)
                 .setKeepAliveStrategy(keepAlive)
                 .evictExpiredConnections()
-                .evictIdleConnections(toTimeValueOrZero(httpClientProperties.getEvictIdle()))
-                .build();
+                .evictIdleConnections(toTimeValueOrZero(httpClientProperties.getEvictIdle()));
+        if (!httpClientProperties.isAutomaticRetriesEnabled()) {
+            builder.disableAutomaticRetries();
+        }
+        return builder.build();
     }
     
     // region Helpers
