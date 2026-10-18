@@ -31,7 +31,7 @@ public class ApiGatewayApplication {
 	 * (post-service: PostController đã map sẵn "/posts"; friend-service: FriendController đổi thành "/friends" cho
 	 * khớp, xem comment ở đó).
 	 * <p>
-	 * user-service, comment-service, notification-service, interaction-service CHƯA có controller nào (khung rỗng,
+	 * notification-service, interaction-service CHƯA có controller cho client (khung rỗng,
 	 * xem docs/ARCHITECTURE.md mục 8) nên route của chúng hiện chỉ chuyển request tới rồi service trả 404 - route
 	 * có sẵn, không phải chờ thêm việc gateway khi các service đó có nghiệp vụ thật.
 	 * <p>
@@ -53,7 +53,10 @@ public class ApiGatewayApplication {
 				.route("feed-service", r -> r.path("/feeds/**")
 						.filters(f -> f.circuitBreaker(c -> c.setName("feed-service-cb").setFallbackUri("forward:/fallback")))
 						.uri("lb://feed-service"))
-				.route("comment-service", r -> r.path("/comments/**")
+				// comment-service theo spec API 1.3.3 (/api/v1/...), không theo quy ước /<tên số nhiều>/**. Path bình luận
+				// theo bài viết nằm dưới /api/v1/posts/{postId}/comments nhưng thuộc comment-service, không phải post-service.
+				.route("comment-service", r -> r.path("/api/v1/comments/**", "/api/v1/posts/*/comments",
+						"/api/v1/posts/*/comments/**")
 						.filters(f -> f.circuitBreaker(c -> c.setName("comment-service-cb").setFallbackUri("forward:/fallback")))
 						.uri("lb://comment-service"))
 				.route("notification-service", r -> r.path("/notifications/**")

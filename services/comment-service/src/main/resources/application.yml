@@ -21,6 +21,13 @@ spring:
     locations: classpath:db/migration/comment
   jpa:
     open-in-view: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Khoá công khai của user-service để kiểm access token (docs/AUTH.md). Gọi thẳng user-service, không qua
+          # gateway; chỉ được tải khi có token đầu tiên cần kiểm, nên service khởi động được khi user-service chưa chạy.
+          jwk-set-uri: http://localhost:${USER_SERVICE_PORT:8001}/.well-known/jwks.json
   kafka:
     bootstrap-servers: localhost:${KAFKA_PORT:29092}
     producer:

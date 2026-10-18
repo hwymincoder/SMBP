@@ -56,7 +56,7 @@ SMBP/
 │   ├── post-service/              #   sample producer: post + outbox_event in one transaction (:8002)
 │   ├── friend-service/            #   real producer: friendship + outbox_event, same pattern as post-service (:8003)
 │   ├── feed-service/              #   sample consumer: inbox guard + fan-out into its own DB (:8004)
-│   ├── comment-service/           #   empty shell: Comment, Reply, Mention (:8005)
+│   ├── comment-service/           #   comments, one-level replies, mentions, images; outbox producer (:8005)
 │   ├── notification-service/      #   empty shell: Events, Realtime, Inbox (:8006)
 │   ├── interaction-service/       #   minimal shell: port/DB still TBD per the diagram (:8007)
 │   ├── workflow-orchestrator/     #   runs every Zeebe saga (currently friend-backfill): BPMN + workers + compensation (:8085)
@@ -267,7 +267,7 @@ Spring Boot 4 also broke things that compile cleanly and only fail at runtime (o
 | Kafka listeners drop a record after the default retries | `feed-service` and `workflow-orchestrator` use Spring Kafka's default error handler: a failing record is retried a few times and then skipped. If Zeebe is down long enough, a `FriendshipCreated` event is lost. Production needs a dead-letter topic (`DeadLetterPublishingRecoverer`). |
 | Workflow and messaging stacks are DEV configuration | Zeebe runs one node with `partitionCount=1` / `replicationFactor=1` (**production must be 3**), storage is H2 instead of Elasticsearch/OpenSearch/PostgreSQL, and the Camunda API is open (`unprotectedApi`, demo user) behind `127.0.0.1` only. Kafka is a single broker with every replication factor 1. |
 | `api-gateway` has no routes | `routeConfig()` returns an empty `RouteLocator`; the tutorial routes were removed. All business services now register with Eureka, so routes can use `lb://<service>` once added. `FallbackController`, `defaultCustomizer`, `redisRateLimiter` and `userKeyResolver` are kept for that. |
-| `user-service`, `comment-service`, `notification-service` are empty shells | Module + `Application` class + `application.yml` + own database exist (per the MSS_G7 diagram), but no entity/controller/use case yet. `interaction-service` also has no datasource/Flyway/Kafka wired — the diagram itself marks its port and database "TBD". |
+| `notification-service` is still mostly a shell; `comment-service` does not check that the post exists | `comment-service` (C-01..C-07, spec 1.3.3) accepts any `postId`: the planned fix is to consume `post.*` events (TODO Bài 7). It verifies access tokens locally against the user-service JWKS (docs/AUTH.md) and is covered by an integration test on a Postgres container. `interaction-service` also has no datasource/Flyway/Kafka wired — the diagram itself marks its port and database "TBD". |
 
 ## 9. Common Commands
 

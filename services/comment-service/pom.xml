@@ -16,7 +16,7 @@
     <artifactId>comment-service</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <name>comment-service</name>
-    <description>Khung rỗng (chưa có nghiệp vụ): Comment, Reply, Mention - theo sơ đồ MSS_G7</description>
+    <description>Bình luận, trả lời (1 cấp), mention và ảnh đính kèm cho bài viết - theo sơ đồ MSS_G7</description>
 
     <properties>
         <java.version>21</java.version>
@@ -82,14 +82,38 @@
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
         </dependency>
 
+        <!-- Kiểm access token do user-service cấp bằng khoá công khai lấy từ JWKS (docs/AUTH.md). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
 
-        <!-- Chưa thêm test kiến trúc (ArchUnit) ở đây: chưa có package api/application/domain/infrastructure nào để kiểm.
-             Copy ArchitectureTest từ post-service (đổi hằng số BASE) ngay khi thêm class đầu tiên vào 4 tầng đó. -->
+        <!-- Test kiến trúc (ArchitectureTest), giống post-service. -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <version>${archunit.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Test tích hợp chạy trên Postgres thật (container), vì cursor, upsert và jsonb là SQL riêng của Postgres.
+             Testcontainers 2.x, version do Spring Boot 4.0.6 quản lý (giống messaging-e2e). -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <dependencyManagement>

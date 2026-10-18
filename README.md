@@ -44,7 +44,7 @@ SMBP/
 │   ├── post-service/                    # :8002, mẫu producer: ghi post + outbox_event cùng transaction
 │   ├── friend-service/                  # :8003, producer thật: ghi friendship + outbox_event cùng transaction
 │   ├── feed-service/                    # :8004, mẫu consumer: InboxGuard + fan-out vào DB riêng
-│   ├── comment-service/                 # :8005, khung rỗng: Comment, Reply, Mention
+│   ├── comment-service/                 # :8005, producer: bình luận, reply 1 cấp, mention, ảnh (API /api/v1/..., JWT qua JWKS)
 │   ├── notification-service/            # :8006, khung rỗng: Events, Realtime, Inbox
 │   ├── interaction-service/             # :8007 (chưa chốt), khung tối thiểu - port/DB còn TBD theo sơ đồ
 │   ├── workflow-orchestrator/           # :8085, chạy mọi saga Zeebe (hiện có friend-backfill), có compensation
