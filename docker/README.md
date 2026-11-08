@@ -4,8 +4,8 @@ Ba file compose, bật/tắt độc lập để tiết kiệm RAM. Cả ba dùng
 
 | File | Nhóm | Service |
 |---|---|---|
-| `compose.infra.yml` | infra | postgres, redis, config-server, eureka-server, api-gateway |
-| `compose.messaging.yml` | messaging | kafka (KRaft, 1 broker, không Zookeeper), kafka-ui |
+| `compose.infra.yml` | infra | postgres, redis, minio, config-server, eureka-server, api-gateway |
+| `compose.messaging.yml` | messaging | kafka (KRaft, 1 broker, không Zookeeper), kafka-ui, mailpit |
 | `compose.workflow.yml` | workflow | zeebe (Camunda 8.9: Zeebe + Operate, storage H2, không Elasticsearch) |
 
 ## Chuẩn bị
@@ -29,6 +29,12 @@ cp docker/.env.example docker/.env     # rồi sửa ENCRYPT_KEY. docker/.env đ
 - `GIT_USERNAME` / `GIT_TOKEN` để config-server clone repo config private.
 - `.env.example` đặt `DB_PORT=15432` vì máy dev này đã có PostgreSQL cài sẵn giữ cổng 5432. Nếu `DB_PORT` không được đặt, compose dùng 5432.
 - Jar phải build sẵn trước khi build image infra (`./mvnw -f infra/<module>/pom.xml clean package -DskipTests` cho config-server, eureka-server, api-gateway).
+
+## MinIO
+
+Lưu avatar, ảnh bài viết và ảnh story. Bucket `smbp-media` tự được tạo ở lần upload đầu tiên, đọc công khai, tên object là UUID ngẫu nhiên. API S3 ở cổng 9000, Console ở cổng 9001.
+
+Không dùng `minio/minio`: dự án MinIO đã ngừng phát hành image miễn phí, cả Docker Hub lẫn Quay đều trả lỗi. Compose dùng bản build từ source của Chainguard, ghim theo digest vì bản miễn phí không có tag phiên bản. Muốn đổi thì đặt `MINIO_IMAGE` trong `docker/.env`.
 
 ## Dùng chung cấu hình với app local
 

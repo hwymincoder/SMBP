@@ -1,26 +1,6 @@
 name: smbp-backend
 
-# Nhóm WORKFLOW: Camunda 8.9 (Zeebe + Operate) - chỉ dùng cho DEV
-#   docker compose -f docker/compose.workflow.yml up -d
-#
-# Nguồn: github.com/camunda/camunda-distributions/tree/main/docker-compose/versions/camunda-8.9
-# (docker-compose.yaml bản lightweight). Từ 8.8, Zeebe + Operate + Tasklist gộp thành MỘT image
-# (camunda/camunda) - không còn image zeebe / operate riêng nên chỉ có một container "zeebe" ở đây.
-#
-# CẤU HÌNH NHẸ: secondary storage là H2 file-based (camunda.data.secondary-storage.type=rdbms),
-# nên KHÔNG cần Elasticsearch/OpenSearch. Operate đọc dữ liệu từ H2 trong volume zeebe-h2.
-# H2 chỉ dành cho dev; production dùng Elasticsearch/OpenSearch hoặc PostgreSQL.
-#
-# Không có: Tasklist (tắt bằng CAMUNDA_WEBAPPS_TASKLIST_ENABLED=false), Optimize, Management Identity,
-# Keycloak, Web Modeler, Connectors.
-#
-# Operate:  http://localhost:8080/operate   (đăng nhập bằng CAMUNDA_DEMO_USERNAME / CAMUNDA_DEMO_PASSWORD)
-# gRPC gateway cho client: localhost:26500  |  trong network smbp-net: zeebe:26500
-# Cổng chỉ bind vào 127.0.0.1 (camunda.security.authentication.unprotectedApi=true, không được nghe trên LAN).
-
 services:
-  # Volume mới do Docker tạo thuộc root, còn image chạy bằng uid 1001 -> cần chown trước khi zeebe ghi H2.
-  # Container chạy một lần rồi thoát nên không có healthcheck; zeebe chờ bằng service_completed_successfully.
   zeebe-data-init:
     image: camunda/camunda:${CAMUNDA_VERSION:-8.9.21}
     container_name: smbp_zeebe_data_init
@@ -47,18 +27,12 @@ services:
       - "127.0.0.1:${OPERATE_PORT:-8080}:8080"        # Operate UI + REST API
 
     environment:
-      # Heap = 50% mem_limit (2g). Phần còn lại cho RocksDB (off-heap), metaspace, thread.
       JAVA_TOOL_OPTIONS: "-Xms1g -Xmx1g"
 
-      # ---- Cluster: DEV = 1 node, 1 partition, 1 replica ----
-      # !!! PRODUCTION PHẢI LÀ 3 !!!  (size = 3, partitionCount = 3, replicationFactor = 3)
-      # replicationFactor = 1 nghĩa là mất node là mất dữ liệu workflow; replicationFactor không được
-      # lớn hơn số node. Tên biến theo cấu hình hợp nhất của 8.9 (camunda.cluster.*).
       CAMUNDA_CLUSTER_SIZE: 1
       CAMUNDA_CLUSTER_PARTITIONCOUNT: 1
       CAMUNDA_CLUSTER_REPLICATIONFACTOR: 1
 
-      # Tasklist nằm trong cùng image; tắt để không tốn RAM và không đưa vào stack.
       CAMUNDA_WEBAPPS_TASKLIST_ENABLED: "false"
 
     volumes:
@@ -70,7 +44,6 @@ services:
         target: /usr/local/camunda/config/application.yaml
 
     healthcheck:
-      # Nguyên văn từ docker-compose.yaml chính thức của Camunda 8.9 (image không có curl).
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9600 && echo -e \"GET /actuator/health/status HTTP/1.1\r\nHost: localhost\r\n\r\n\" >&3 && head -n 1 <&3'"]
       interval: 5s
       timeout: 5s
@@ -81,13 +54,11 @@ volumes:
   zeebe-data:
   zeebe-h2:
 
-# Network dùng chung cho cả 3 nhóm (tên cố định, không phụ thuộc thư mục chạy lệnh).
 networks:
   default:
     name: smbp-net
 
 configs:
-  # Nguyên văn configuration/application-h2.yaml của camunda-8.9, chỉ khác: user/password demo lấy từ .env.
   zeebe-config:
     content: |
       management.endpoints.configprops.show-values: always

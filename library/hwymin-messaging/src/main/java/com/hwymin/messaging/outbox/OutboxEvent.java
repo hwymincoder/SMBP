@@ -12,15 +12,10 @@ import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * Một dòng trong bảng {@code outbox_event} của service SỞ HỮU nó (mỗi service producer có bảng riêng trong DB riêng).
- * Dòng này được ghi CÙNG transaction với dữ liệu nghiệp vụ; {@link OutboxPublisher} mới là bên gửi lên Kafka.
- */
 @Entity
 @Table(name = "outbox_event")
 public class OutboxEvent {
 
-	/** Sinh lúc persist (không tự gán) để Spring Data dùng persist thay vì merge, tránh một câu SELECT thừa. */
 	@Id
 	@GeneratedValue(strategy = GenerationType.UUID)
 	private UUID id;
@@ -31,19 +26,12 @@ public class OutboxEvent {
 	@Column(name = "aggregate_id", nullable = false)
 	private String aggregateId;
 
-	/** Bằng tên topic, xem EventTypes. */
 	@Column(name = "event_type", nullable = false)
 	private String eventType;
 
-	/**
-	 * Khoá partition của Kafka. Tách khỏi aggregate_id vì thứ tự cần giữ có thể theo thực thể KHÁC aggregate
-	 * (post.created: aggregate là bài viết, nhưng cần thứ tự theo tác giả). Publisher không đọc payload nên
-	 * producer phải nói rõ khoá ở đây.
-	 */
 	@Column(name = "partition_key", nullable = false)
 	private String partitionKey;
 
-	/** Lưu jsonb để truy vấn/kiểm tra được bằng SQL; ở Java giữ nguyên chuỗi JSON. */
 	@JdbcTypeCode(SqlTypes.JSON)
 	@Column(nullable = false, columnDefinition = "jsonb")
 	private String payload;

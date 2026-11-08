@@ -10,9 +10,13 @@ import java.time.Duration;
 public record BackfillProperties(
 		URI postServiceUrl,
 		URI feedServiceUrl,
-		@DefaultValue("20") int fetchLimit,
+		URI interactionServiceUrl,
+		URI commentServiceUrl,
+		URI friendServiceUrl,
+		@DefaultValue("30") int sinceDays,
+		@DefaultValue("50") int candidateLimit,
+		@DefaultValue("90") int affinityDays,
 		@DefaultValue("PT2S") Duration connectTimeout,
 		@DefaultValue("PT5S") Duration responseTimeout,
-		/* Chờ bao lâu giữa hai lần Zeebe giao lại job sau lỗi tạm thời. Zeebe giữ job, không phải service. */
 		@DefaultValue("PT0.5S") Duration retryBackoff) {
 }

@@ -33,6 +33,11 @@ spring:
     producer:
       # Chỉ coi là đã gửi khi mọi replica đồng bộ đã nhận; publisher chỉ đánh dấu published_at sau khi có ack này.
       acks: all
+    consumer:
+      auto-offset-reset: earliest
+
+clients:
+  post-service-url: http://localhost:${POST_SERVICE_PORT:8002}
 
 eureka:
   client:

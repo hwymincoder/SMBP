@@ -7,15 +7,14 @@ import com.hwymin.post.domain.entity.Post;
 import com.hwymin.post.domain.repository.PostRepository;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
 @SpringBootApplication
-// Producer: bật OutboxRecorder + OutboxPublisher. Service phát event thì import; service chỉ nhận event thì không.
+@ConfigurationPropertiesScan
 @Import(OutboxConfiguration.class)
-// Khai báo tường minh entity/repository của CHÍNH service + của outbox (thư viện không tự quét vào service).
-// Cố ý không kéo package inbox của thư viện vào: service này không nhận event nên không có consumed_event.
 @EntityScan(basePackageClasses = { Post.class, OutboxEvent.class })
 @EnableJpaRepositories(basePackageClasses = { PostRepository.class, OutboxEventRepository.class })
 public class PostServiceApplication {

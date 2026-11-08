@@ -13,10 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/**
- * Container Camunda 8.9 dựng từ CHÍNH docker/compose.workflow.yml (image, biến môi trường, cấu hình H2), để test chạy
- * đúng thứ mà nhóm workflow chạy ở máy dev và không có bản sao cấu hình thứ hai để lệch nhau.
- */
 final class CamundaTestContainer {
 
 	private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{[A-Za-z0-9_]+:-([^}]*)}");
@@ -44,7 +40,6 @@ final class CamundaTestContainer {
 						.withStartupTimeout(Duration.ofMinutes(3)));
 	}
 
-	/** Thay ${BIEN:-mặc định} bằng giá trị mặc định, đúng như compose sẽ làm khi không có docker/.env. */
 	private static String resolveDefaults(String text) {
 		return PLACEHOLDER.matcher(text).replaceAll(match -> java.util.regex.Matcher.quoteReplacement(match.group(1)));
 	}

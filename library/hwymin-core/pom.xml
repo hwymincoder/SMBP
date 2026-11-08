@@ -4,7 +4,6 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- Library độc lập: không kế thừa parent và không phụ thuộc BOM nội bộ. -->
     <groupId>com.hwymin</groupId>
     <artifactId>hwymin-core</artifactId>
     <version>1.0.0-SNAPSHOT</version>
@@ -19,14 +18,11 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
-        <!-- Dependency versions are owned by this library. -->
         <jakarta-validation.version>3.1.1</jakarta-validation.version>
         <spring-boot.version>4.0.6</spring-boot.version>
         <slf4j.version>2.0.17</slf4j.version>
-        <!-- Jackson 2.x (com.fasterxml). Khớp jackson-2-bom của Boot 4.0.6; jackson-annotations chỉ có bản "2.21". -->
         <jackson.version>2.21.2</jackson.version>
         <jackson-annotations.version>2.21</jackson-annotations.version>
-        <!-- 3.0.x build trên Boot 4.0.x. 2.8.x dành cho Boot 3; 3.1.x build trên Boot 4.1. -->
         <springdoc.version>3.0.3</springdoc.version>
         <httpclient5.version>5.5.2</httpclient5.version>
         <java-jwt.version>4.5.0</java-jwt.version>
@@ -36,30 +32,18 @@
         <jasypt.version>3.0.5</jasypt.version>
         <lombok.version>1.18.42</lombok.version>
 
-        <!-- Build plugin versions are owned by this library. -->
         <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
         <jacoco-maven-plugin.version>0.8.13</jacoco-maven-plugin.version>
     </properties>
 
     <dependencies>
-        <!--
-            Chỉ expose validation API. Service tự chọn implementation qua Spring runtime.
-            Phải là 3.1.x: Hibernate Validator 9 (starter-validation của Boot 4.0.6) cần Jakarta Validation 3.1,
-            trong khi swagger-core-jakarta (qua springdoc) vẫn khai báo 3.0.2. Pin ở 3.0.2 sẽ hạ bản 3.1.1.
-        -->
         <dependency>
             <groupId>jakarta.validation</groupId>
             <artifactId>jakarta.validation-api</artifactId>
             <version>${jakarta-validation.version}</version>
         </dependency>
 
-        <!--
-            Spring Web stack. Các class config/handler/helper của hwymin-core
-            (WebConfig, CorsConfig, LocaleConfig, RestClientConfig, HttpClientConfig,
-            GlobalExceptionHandler, ResponseBuilder, FaviconController...) cần thật sự
-            các artifact này, nên KHÔNG để optional.
-        -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -84,45 +68,24 @@
             <version>${spring-boot.version}</version>
         </dependency>
 
-        <!--
-            Boot 4 tách RestClientAutoConfiguration (bean RestClient.Builder) ra khỏi starter-web.
-            RestClientConfig inject RestClient.Builder nên thiếu artifact này thì context không khởi động được
-            (compile vẫn xanh, chỉ lộ ra khi boot).
-        -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-restclient</artifactId>
             <version>${spring-boot.version}</version>
         </dependency>
 
-        <!--
-            Phải pin tường minh: springdoc-openapi 3.0.3 được build trên Boot 4.0.5 và kéo spring-boot-web-server
-            4.0.5 ở depth gần hơn, làm lệch phiên bản với phần còn lại của Boot 4.0.6.
-        -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-web-server</artifactId>
             <version>${spring-boot.version}</version>
         </dependency>
 
-        <!--
-            Logging API. Phải pin tường minh: httpclient5 kéo slf4j-api 1.7.36 ở depth gần hơn,
-            và bản 1.x không có Logger#atLevel() mà ThreadPoolStateLogTask dùng.
-        -->
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
             <version>${slf4j.version}</version>
         </dependency>
 
-        <!--
-            Jackson 2.x. Phải pin tường minh:
-              - java-jwt 4.5.0 kéo jackson-core / jackson-databind / jackson-annotations 2.15.4 ở depth gần hơn
-                hwymin-common, làm hạ xuống so với 2.21.x (jackson-2-bom của Boot 4.0.6). Nếu không pin,
-                databind 2.15.4 chạy chung với jackson-datatype-* 2.21.2 -> lỗi runtime khó đoán.
-              - jackson-dataformat-yaml đi qua springdoc -> swagger-core-jakarta, kéo bản cũ hơn -> pin cùng dòng.
-            jackson-annotations chỉ phát hành bản "2.21" (không có patch).
-        -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-core</artifactId>
@@ -147,66 +110,48 @@
             <version>${jackson.version}</version>
         </dependency>
 
-        <!--
-            OpenAPI/Swagger: OpenApiConfig, FaviconController.
-            Dòng 3.0.x dành cho Boot 4 / Spring Framework 7 (2.8.x không tương thích).
-        -->
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
             <version>${springdoc.version}</version>
         </dependency>
 
-        <!-- Apache HttpClient 5: HttpClientConfig, HttpClientIdleMonitorTask. 5.5.2 = bản Boot 4.0.6 quản lý. -->
         <dependency>
             <groupId>org.apache.httpcomponents.client5</groupId>
             <artifactId>httpclient5</artifactId>
             <version>${httpclient5.version}</version>
         </dependency>
 
-        <!-- JWT: JwtUtils -->
         <dependency>
             <groupId>com.auth0</groupId>
             <artifactId>java-jwt</artifactId>
             <version>${java-jwt.version}</version>
         </dependency>
 
-        <!--
-            Phải pin tường minh: commons-text 1.14.0 kéo commons-lang3 3.18.0 ở depth gần hơn hwymin-common,
-            hạ xuống so với 3.19.0 (bản Boot 4.0.6 quản lý). Lưu ý: swagger-core-jakarta 2.2.47 khai báo 3.20.0;
-            pin 3.19.0 chấp nhận hạ một minor để khớp Boot BOM (service dùng Boot BOM cũng bị ép về 3.19.0).
-        -->
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
             <version>${commons-lang3.version}</version>
         </dependency>
 
-        <!-- Apache Commons Text: MessageHelper, CoreUtils -->
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-text</artifactId>
             <version>${commons-text.version}</version>
         </dependency>
 
-        <!-- dotenv: EnvironmentUtils đọc cấu hình từ file .env -->
         <dependency>
             <groupId>io.github.cdimascio</groupId>
             <artifactId>dotenv-java</artifactId>
             <version>${dotenv.version}</version>
         </dependency>
 
-        <!-- Jasypt: EncryptionUtils -->
         <dependency>
             <groupId>com.github.ulisesbocchio</groupId>
             <artifactId>jasypt-spring-boot-starter</artifactId>
             <version>${jasypt.version}</version>
         </dependency>
 
-        <!--
-            Build-time only: sinh metadata cho các @ConfigurationProperties
-            (BackendProperties, HttpClientProperties, RestClientProperties, ThreadingProperties).
-        -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-configuration-processor</artifactId>
@@ -228,13 +173,6 @@
             <scope>test</scope>
         </dependency>
 
-        <!--
-            CHỈ scope test - scope test không lan sang consumer, nên hwymin-core vẫn KHÔNG kéo JDBC / JPA /
-            Flyway / Liquibase vào classpath của service (kiểm chứng bằng dependency:tree).
-            Cần 3 starter này để 8 class autoconfigure trong @DisableDatabaseAutoConfig.excludeName có mặt trên
-            test classpath: chỉ khi đó DisableDatabaseAutoConfigTest mới kiểm chứng được tên. Ở runtime, một tên
-            gõ sai hoặc bị Spring Boot đổi package sẽ bị bỏ qua âm thầm (excludeName không báo lỗi).
-        -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>

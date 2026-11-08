@@ -9,11 +9,6 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * Một dòng consumed_event: "consumer này đã xử lý event này". PK = (event_id, consumer), nên một event được nhiều
- * consumer khác nhau xử lý độc lập, mỗi consumer chỉ một lần. Chỉ để đọc/kiểm tra; việc ghi đi qua
- * {@link InboxGuard} bằng INSERT ... ON CONFLICT chứ không qua entity.
- */
 @Entity
 @Table(name = "consumed_event")
 @IdClass(ConsumedEventId.class)

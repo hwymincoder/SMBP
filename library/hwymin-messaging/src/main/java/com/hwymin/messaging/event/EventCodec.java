@@ -3,10 +3,6 @@ package com.hwymin.messaging.event;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Chuyển đổi JSON cho envelope và payload. Dùng chính bean mapper của service (Jackson 3) để cấu hình JSON thống nhất.
- * Các lỗi JSON là JacksonException (unchecked) nên không ép caller bắt exception.
- */
 public class EventCodec {
 
 	private final ObjectMapper mapper;

@@ -5,6 +5,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 /** Kiểm tra đầu vào từ client dùng chung cho các controller: sai thì 400 trước khi chạm tới use case. */
@@ -20,6 +22,12 @@ final class RequestValidator {
 	static final int MAX_URL_LENGTH = 500;
 
 	private RequestValidator() {
+	}
+
+	static void requireIdBatch(List<UUID> ids, int max) {
+		if (ids == null || ids.size() > max) {
+			throw badRequest("userIds must contain at most " + max + " ids");
+		}
 	}
 
 	static void requireEmail(String email) {
@@ -62,14 +70,6 @@ final class RequestValidator {
 	}
 
 	/** Rỗng = xoá avatar; có giá trị thì phải là URL http(s) tuyệt đối. */
-	static void optionalAvatarUrl(String url) {
-		if (url == null || url.isEmpty()) {
-			return;
-		}
-		if (url.length() > MAX_URL_LENGTH || !isHttpUrl(url)) {
-			throw badRequest("avatarUrl must be an http(s) URL of at most " + MAX_URL_LENGTH + " characters");
-		}
-	}
 
 	/** "Bearer &lt;token&gt;" → token; thiếu header hoặc sai dạng → null (TokenService trả 401). */
 	static String bearerToken(String authorization) {

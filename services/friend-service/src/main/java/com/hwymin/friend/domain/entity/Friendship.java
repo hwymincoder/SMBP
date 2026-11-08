@@ -18,12 +18,14 @@ public class Friendship {
 	@GeneratedValue(strategy = GenerationType.UUID)
 	private UUID id;
 
-	// Chỉ là UUID, không có quan hệ/FK tới bảng user: người dùng thuộc user-service và DB khác.
 	@Column(name = "user_id", nullable = false)
 	private UUID userId;
 
 	@Column(name = "friend_id", nullable = false)
 	private UUID friendId;
+
+	@Column(name = "friend_request_id")
+	private UUID friendRequestId;
 
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
@@ -31,9 +33,10 @@ public class Friendship {
 	protected Friendship() {
 	}
 
-	public Friendship(UUID userId, UUID friendId) {
+	public Friendship(UUID userId, UUID friendId, UUID friendRequestId) {
 		this.userId = userId;
 		this.friendId = friendId;
+		this.friendRequestId = friendRequestId;
 		this.createdAt = Instant.now();
 	}
 

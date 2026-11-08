@@ -36,8 +36,11 @@ camunda:
     rest-address: http://localhost:${OPERATE_PORT:8080}
 
 backfill:
-  post-service-url: http://localhost:8002
-  feed-service-url: http://localhost:8004
+  post-service-url: http://localhost:${POST_SERVICE_PORT:8002}
+  feed-service-url: http://localhost:${FEED_SERVICE_PORT:8004}
+  interaction-service-url: http://localhost:${INTERACTION_SERVICE_PORT:8007}
+  comment-service-url: http://localhost:${COMMENT_SERVICE_PORT:8005}
+  friend-service-url: http://localhost:${FRIEND_SERVICE_PORT:8003}
 
 eureka:
   client:

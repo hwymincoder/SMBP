@@ -1,3 +1,6 @@
+server:
+  port: ${SERVER_PORT:8072}
+
 spring:
   application:
     name: api-gateway
@@ -15,10 +18,17 @@ spring:
           discovery:
             locator:
               enabled: false
-          #nếu service không có circuit-breaker -> dùng check timeout gateway
           httpclient:
             connect-timeout: 1000
-            response-timeout: 2s
+            response-timeout: 5s
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+                allowed-methods: GET,POST,PUT,PATCH,DELETE,OPTIONS
+                allowed-headers: "*"
+                allow-credentials: true
+                max-age: 3600
   data:
     redis:
       connect-timeout: 2s
@@ -26,6 +36,13 @@ spring:
       port: 6379
       timeout: 1s
 
+gateway:
+  jwk-set-uri: ${JWK_SET_URI:http://localhost:${USER_SERVICE_PORT:8001}/.well-known/jwks.json}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:${EUREKA_SERVER_PORT:8070}/eureka/
 
 management:
   endpoints:

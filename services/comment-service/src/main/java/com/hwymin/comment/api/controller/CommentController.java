@@ -7,6 +7,7 @@ import com.hwymin.comment.api.dto.UpdateCommentRequest;
 import com.hwymin.comment.application.command.EditCommentCommand;
 import com.hwymin.comment.application.usecase.DeleteCommentUseCase;
 import com.hwymin.comment.application.usecase.EditCommentUseCase;
+import com.hwymin.comment.application.usecase.InternalCommentsUseCase;
 import com.hwymin.comment.application.usecase.ListRepliesUseCase;
 import com.hwymin.comment.application.usecase.ReplyToCommentUseCase;
 import org.springframework.http.HttpStatus;
@@ -29,17 +30,27 @@ import java.util.UUID;
 @RequestMapping("/api/v1/comments/{commentId}")
 class CommentController {
 
+	record CommentLocation(UUID commentId, UUID postId) {
+	}
+
 	private final ReplyToCommentUseCase replyToComment;
 	private final ListRepliesUseCase listReplies;
 	private final EditCommentUseCase editComment;
 	private final DeleteCommentUseCase deleteComment;
+	private final InternalCommentsUseCase comments;
 
 	CommentController(ReplyToCommentUseCase replyToComment, ListRepliesUseCase listReplies,
-			EditCommentUseCase editComment, DeleteCommentUseCase deleteComment) {
+			EditCommentUseCase editComment, DeleteCommentUseCase deleteComment, InternalCommentsUseCase comments) {
 		this.replyToComment = replyToComment;
 		this.listReplies = listReplies;
 		this.editComment = editComment;
 		this.deleteComment = deleteComment;
+		this.comments = comments;
+	}
+
+	@GetMapping
+	CommentLocation location(@PathVariable UUID commentId) {
+		return new CommentLocation(commentId, comments.activeComment(commentId).getPostId());
 	}
 
 	@PostMapping("/replies")

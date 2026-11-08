@@ -4,7 +4,6 @@ import java.io.Serializable;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Khoá chính ghép (event_id, consumer) của consumed_event, dùng với @IdClass. */
 public class ConsumedEventId implements Serializable {
 
 	private UUID eventId;

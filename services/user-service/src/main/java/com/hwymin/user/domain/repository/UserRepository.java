@@ -26,4 +26,13 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 			  and lower(u.displayName) like :pattern escape '!'
 			order by u.displayName, u.id""")
 	List<User> searchByDisplayName(@Param("pattern") String pattern, Pageable page);
+
+	@Query("""
+			select u from User u
+			where u.emailVerified = true and u.userStatus = com.hwymin.user.domain.entity.UserStatus.ACTIVE
+			  and lower(u.displayName) like :pattern escape '!'
+			  and (u.displayName > :afterName or (u.displayName = :afterName and u.id > :afterId))
+			order by u.displayName, u.id""")
+	List<User> searchByDisplayNameAfter(@Param("pattern") String pattern, @Param("afterName") String afterName,
+			@Param("afterId") UUID afterId, Pageable page);
 }

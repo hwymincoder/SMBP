@@ -1,0 +1,35 @@
+package com.hwymin.feed.api.exception;
+
+import com.hwymin.feed.api.dto.Problem;
+import com.hwymin.feed.application.exception.InvalidCursorException;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestControllerAdvice
+class FeedExceptionHandler {
+
+	@ExceptionHandler(InvalidCursorException.class)
+	ResponseEntity<Problem> invalidCursor(InvalidCursorException ex) {
+		return ResponseEntity.badRequest().body(new Problem("INVALID_CURSOR", ex.getMessage()));
+	}
+
+	@ExceptionHandler(ResponseStatusException.class)
+	ResponseEntity<Problem> status(ResponseStatusException ex) {
+		String code = ex.getStatusCode().value() == 401 ? "UNAUTHORIZED" : "INVALID_REQUEST";
+		return ResponseEntity.status(ex.getStatusCode()).body(new Problem(code, ex.getReason()));
+	}
+
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	ResponseEntity<Problem> typeMismatch(MethodArgumentTypeMismatchException ex) {
+		return ResponseEntity.badRequest().body(new Problem("INVALID_REQUEST", ex.getName() + " is invalid"));
+	}
+
+	@ExceptionHandler(RestClientException.class)
+	ResponseEntity<Problem> dependency(RestClientException ex) {
+		return ResponseEntity.status(503).body(new Problem("DEPENDENCY_UNAVAILABLE", "post-service is unavailable"));
+	}
+}

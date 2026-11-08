@@ -1,0 +1,12 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="feed-service" type="Application" factoryName="Application">
+    <envs>
+      <env name="EUREKA_INSTANCE_HOSTNAME" value="localhost" />
+    </envs>
+    <option name="MAIN_CLASS_NAME" value="com.hwymin.feed.FeedServiceApplication" />
+    <module name="feed-service" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

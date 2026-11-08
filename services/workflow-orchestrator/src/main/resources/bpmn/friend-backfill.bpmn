@@ -1,17 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--
-  friend-backfill: khi hai người kết bạn, đưa các post gần nhất của người bạn vào feed của userId.
-
-  Ba service task chạy tuần tự; bulk-insert-feed có compensation boundary event. Nếu bước SAU nó (confirm-backfill) gặp lỗi
-  NGHIỆP VỤ (user bị khoá), worker gọi throwError(USER_BLOCKED): error boundary event bắt lấy, compensation throw event
-  chạy handler "delete-feed-entries" của các activity đã hoàn tất (chỉ bulk-insert-feed).
-
-  Vì sao lỗi nghiệp vụ nằm ở confirm-backfill mà không nằm ở chính bulk-insert-feed: BPMN chỉ compensate activity ĐÃ HOÀN
-  TẤT. Activity vừa ném lỗi chưa hoàn tất nên handler của nó KHÔNG chạy (đã kiểm chứng trên Zeebe 8.9.21).
-
-  Lưu ý khi sửa file này: (1) compensateEventDefinition BẮT BUỘC có id, thiếu thì Zeebe từ chối deploy với thông báo khó hiểu
-  "value is null"; (2) phần tử association (artifact) phải đứng SAU mọi flow element trong <process>.
--->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
                   xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
                   xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
@@ -29,39 +16,82 @@
       <bpmn:outgoing>flow-start-fetch</bpmn:outgoing>
       <bpmn:messageEventDefinition id="med-friendship-created" messageRef="message-friendship-created"/>
     </bpmn:startEvent>
-    <bpmn:sequenceFlow id="flow-start-fetch" sourceRef="start-friendship-created" targetRef="fetch-backfill-posts"/>
+    <bpmn:sequenceFlow id="flow-start-fetch" sourceRef="start-friendship-created" targetRef="fetch-candidate-posts"/>
 
-    <bpmn:serviceTask id="fetch-backfill-posts" name="Fetch backfill posts">
+    <bpmn:serviceTask id="fetch-candidate-posts" name="Fetch candidate posts">
       <bpmn:extensionElements>
-        <zeebe:taskDefinition type="fetch-backfill-posts" retries="3"/>
+        <zeebe:taskDefinition type="fetch-candidate-posts" retries="3"/>
       </bpmn:extensionElements>
       <bpmn:incoming>flow-start-fetch</bpmn:incoming>
-      <bpmn:outgoing>flow-fetch-bulk</bpmn:outgoing>
+      <bpmn:outgoing>flow-fetch-split</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:sequenceFlow id="flow-fetch-bulk" sourceRef="fetch-backfill-posts" targetRef="bulk-insert-feed"/>
+    <bpmn:sequenceFlow id="flow-fetch-split" sourceRef="fetch-candidate-posts" targetRef="signals-split"/>
 
-    <bpmn:serviceTask id="bulk-insert-feed" name="Bulk insert feed">
+    <bpmn:parallelGateway id="signals-split" name="Fetch signals">
+      <bpmn:incoming>flow-fetch-split</bpmn:incoming>
+      <bpmn:outgoing>flow-split-reactions</bpmn:outgoing>
+      <bpmn:outgoing>flow-split-comments</bpmn:outgoing>
+      <bpmn:outgoing>flow-split-mutual</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:sequenceFlow id="flow-split-reactions" sourceRef="signals-split" targetRef="fetch-reaction-signals"/>
+    <bpmn:sequenceFlow id="flow-split-comments" sourceRef="signals-split" targetRef="fetch-comment-signals"/>
+    <bpmn:sequenceFlow id="flow-split-mutual" sourceRef="signals-split" targetRef="fetch-mutual-friends"/>
+
+    <bpmn:serviceTask id="fetch-reaction-signals" name="Fetch reaction signals">
       <bpmn:extensionElements>
-        <zeebe:taskDefinition type="bulk-insert-feed" retries="3"/>
+        <zeebe:taskDefinition type="fetch-reaction-signals" retries="3"/>
       </bpmn:extensionElements>
-      <bpmn:incoming>flow-fetch-bulk</bpmn:incoming>
-      <bpmn:outgoing>flow-bulk-confirm</bpmn:outgoing>
+      <bpmn:incoming>flow-split-reactions</bpmn:incoming>
+      <bpmn:outgoing>flow-reactions-join</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:boundaryEvent id="bulk-insert-feed-compensation" attachedToRef="bulk-insert-feed">
-      <bpmn:compensateEventDefinition id="ced-bulk-insert-feed"/>
+    <bpmn:serviceTask id="fetch-comment-signals" name="Fetch comment signals">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="fetch-comment-signals" retries="3"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow-split-comments</bpmn:incoming>
+      <bpmn:outgoing>flow-comments-join</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="fetch-mutual-friends" name="Fetch mutual friends">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="fetch-mutual-friends" retries="3"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow-split-mutual</bpmn:incoming>
+      <bpmn:outgoing>flow-mutual-join</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flow-reactions-join" sourceRef="fetch-reaction-signals" targetRef="signals-join"/>
+    <bpmn:sequenceFlow id="flow-comments-join" sourceRef="fetch-comment-signals" targetRef="signals-join"/>
+    <bpmn:sequenceFlow id="flow-mutual-join" sourceRef="fetch-mutual-friends" targetRef="signals-join"/>
+
+    <bpmn:parallelGateway id="signals-join">
+      <bpmn:incoming>flow-reactions-join</bpmn:incoming>
+      <bpmn:incoming>flow-comments-join</bpmn:incoming>
+      <bpmn:incoming>flow-mutual-join</bpmn:incoming>
+      <bpmn:outgoing>flow-join-rank</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:sequenceFlow id="flow-join-rank" sourceRef="signals-join" targetRef="rank-insert-feed"/>
+
+    <bpmn:serviceTask id="rank-insert-feed" name="Rank and insert feed">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="rank-insert-feed" retries="3"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow-join-rank</bpmn:incoming>
+      <bpmn:outgoing>flow-rank-confirm</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="rank-insert-feed-compensation" attachedToRef="rank-insert-feed">
+      <bpmn:compensateEventDefinition id="ced-rank-insert-feed"/>
     </bpmn:boundaryEvent>
     <bpmn:serviceTask id="delete-feed-entries" name="Delete feed entries" isForCompensation="true">
       <bpmn:extensionElements>
         <zeebe:taskDefinition type="delete-feed-entries" retries="3"/>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
-    <bpmn:sequenceFlow id="flow-bulk-confirm" sourceRef="bulk-insert-feed" targetRef="confirm-backfill"/>
+    <bpmn:sequenceFlow id="flow-rank-confirm" sourceRef="rank-insert-feed" targetRef="confirm-backfill"/>
 
     <bpmn:serviceTask id="confirm-backfill" name="Confirm backfill">
       <bpmn:extensionElements>
         <zeebe:taskDefinition type="confirm-backfill" retries="3"/>
       </bpmn:extensionElements>
-      <bpmn:incoming>flow-bulk-confirm</bpmn:incoming>
+      <bpmn:incoming>flow-rank-confirm</bpmn:incoming>
       <bpmn:outgoing>flow-confirm-done</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:sequenceFlow id="flow-confirm-done" sourceRef="confirm-backfill" targetRef="backfilled"/>
@@ -84,63 +114,99 @@
       <bpmn:incoming>flow-compensate-end</bpmn:incoming>
     </bpmn:endEvent>
 
-    <bpmn:association id="association-bulk-compensation" associationDirection="One"
-                      sourceRef="bulk-insert-feed-compensation" targetRef="delete-feed-entries"/>
+    <bpmn:association id="association-rank-compensation" associationDirection="One"
+                      sourceRef="rank-insert-feed-compensation" targetRef="delete-feed-entries"/>
   </bpmn:process>
 
   <bpmndi:BPMNDiagram id="diagram-friend-backfill">
     <bpmndi:BPMNPlane id="plane-friend-backfill" bpmnElement="friend-backfill">
       <bpmndi:BPMNShape id="shape-start" bpmnElement="start-friendship-created">
-        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <dc:Bounds x="152" y="222" width="36" height="36"/>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="shape-fetch" bpmnElement="fetch-backfill-posts">
-        <dc:Bounds x="240" y="80" width="100" height="80"/>
+      <bpmndi:BPMNShape id="shape-fetch" bpmnElement="fetch-candidate-posts">
+        <dc:Bounds x="240" y="200" width="100" height="80"/>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="shape-bulk" bpmnElement="bulk-insert-feed">
-        <dc:Bounds x="400" y="80" width="100" height="80"/>
+      <bpmndi:BPMNShape id="shape-split" bpmnElement="signals-split">
+        <dc:Bounds x="395" y="215" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape-reactions" bpmnElement="fetch-reaction-signals">
+        <dc:Bounds x="500" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape-comments" bpmnElement="fetch-comment-signals">
+        <dc:Bounds x="500" y="200" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape-mutual" bpmnElement="fetch-mutual-friends">
+        <dc:Bounds x="500" y="320" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape-join" bpmnElement="signals-join">
+        <dc:Bounds x="655" y="215" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shape-rank" bpmnElement="rank-insert-feed">
+        <dc:Bounds x="760" y="200" width="100" height="80"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="shape-confirm" bpmnElement="confirm-backfill">
-        <dc:Bounds x="560" y="80" width="100" height="80"/>
+        <dc:Bounds x="920" y="200" width="100" height="80"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="shape-backfilled" bpmnElement="backfilled">
-        <dc:Bounds x="722" y="102" width="36" height="36"/>
+        <dc:Bounds x="1082" y="222" width="36" height="36"/>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="shape-bulk-compensation" bpmnElement="bulk-insert-feed-compensation">
-        <dc:Bounds x="432" y="142" width="36" height="36"/>
+      <bpmndi:BPMNShape id="shape-rank-compensation" bpmnElement="rank-insert-feed-compensation">
+        <dc:Bounds x="792" y="262" width="36" height="36"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="shape-delete" bpmnElement="delete-feed-entries">
-        <dc:Bounds x="400" y="240" width="100" height="80"/>
+        <dc:Bounds x="760" y="360" width="100" height="80"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="shape-user-blocked" bpmnElement="user-blocked">
-        <dc:Bounds x="592" y="142" width="36" height="36"/>
+        <dc:Bounds x="952" y="262" width="36" height="36"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="shape-compensate" bpmnElement="compensate-feed">
-        <dc:Bounds x="592" y="262" width="36" height="36"/>
+        <dc:Bounds x="952" y="382" width="36" height="36"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="shape-compensated" bpmnElement="backfill-compensated">
-        <dc:Bounds x="722" y="262" width="36" height="36"/>
+        <dc:Bounds x="1082" y="382" width="36" height="36"/>
       </bpmndi:BPMNShape>
 
       <bpmndi:BPMNEdge id="edge-start-fetch" bpmnElement="flow-start-fetch">
-        <di:waypoint x="188" y="120"/><di:waypoint x="240" y="120"/>
+        <di:waypoint x="188" y="240"/><di:waypoint x="240" y="240"/>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="edge-fetch-bulk" bpmnElement="flow-fetch-bulk">
-        <di:waypoint x="340" y="120"/><di:waypoint x="400" y="120"/>
+      <bpmndi:BPMNEdge id="edge-fetch-split" bpmnElement="flow-fetch-split">
+        <di:waypoint x="340" y="240"/><di:waypoint x="395" y="240"/>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="edge-bulk-confirm" bpmnElement="flow-bulk-confirm">
-        <di:waypoint x="500" y="120"/><di:waypoint x="560" y="120"/>
+      <bpmndi:BPMNEdge id="edge-split-reactions" bpmnElement="flow-split-reactions">
+        <di:waypoint x="420" y="215"/><di:waypoint x="420" y="120"/><di:waypoint x="500" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="edge-split-comments" bpmnElement="flow-split-comments">
+        <di:waypoint x="445" y="240"/><di:waypoint x="500" y="240"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="edge-split-mutual" bpmnElement="flow-split-mutual">
+        <di:waypoint x="420" y="265"/><di:waypoint x="420" y="360"/><di:waypoint x="500" y="360"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="edge-reactions-join" bpmnElement="flow-reactions-join">
+        <di:waypoint x="600" y="120"/><di:waypoint x="680" y="120"/><di:waypoint x="680" y="215"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="edge-comments-join" bpmnElement="flow-comments-join">
+        <di:waypoint x="600" y="240"/><di:waypoint x="655" y="240"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="edge-mutual-join" bpmnElement="flow-mutual-join">
+        <di:waypoint x="600" y="360"/><di:waypoint x="680" y="360"/><di:waypoint x="680" y="265"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="edge-join-rank" bpmnElement="flow-join-rank">
+        <di:waypoint x="705" y="240"/><di:waypoint x="760" y="240"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="edge-rank-confirm" bpmnElement="flow-rank-confirm">
+        <di:waypoint x="860" y="240"/><di:waypoint x="920" y="240"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="edge-confirm-done" bpmnElement="flow-confirm-done">
-        <di:waypoint x="660" y="120"/><di:waypoint x="722" y="120"/>
+        <di:waypoint x="1020" y="240"/><di:waypoint x="1082" y="240"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="edge-blocked-compensate" bpmnElement="flow-blocked-compensate">
-        <di:waypoint x="610" y="178"/><di:waypoint x="610" y="262"/>
+        <di:waypoint x="970" y="298"/><di:waypoint x="970" y="382"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="edge-compensate-end" bpmnElement="flow-compensate-end">
-        <di:waypoint x="628" y="280"/><di:waypoint x="722" y="280"/>
+        <di:waypoint x="988" y="400"/><di:waypoint x="1082" y="400"/>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="edge-association" bpmnElement="association-bulk-compensation">
-        <di:waypoint x="450" y="178"/><di:waypoint x="450" y="240"/>
+      <bpmndi:BPMNEdge id="edge-association" bpmnElement="association-rank-compensation">
+        <di:waypoint x="810" y="298"/><di:waypoint x="810" y="360"/>
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

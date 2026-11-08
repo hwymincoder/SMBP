@@ -21,6 +21,10 @@ spring:
     locations: classpath:db/migration/user
   jpa:
     open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
   kafka:
     bootstrap-servers: localhost:${KAFKA_PORT:29092}
     producer:
@@ -34,6 +38,13 @@ spring:
       # Dùng chung Redis của docker/compose.infra.yml với api-gateway; mọi key của service này có tiền tố "user:".
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+
+media:
+  endpoint: ${MINIO_ENDPOINT:http://localhost:${MINIO_PORT:9000}}
+  access-key: ${MINIO_ACCESS_KEY:smbpminio}
+  secret-key: ${MINIO_SECRET_KEY:smbpminio-local}
+  bucket: ${MINIO_BUCKET:smbp-media}
+  public-url: ${MINIO_PUBLIC_URL:http://localhost:9000}
 
 eureka:
   client:

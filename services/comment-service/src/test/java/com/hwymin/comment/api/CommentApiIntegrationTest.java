@@ -81,6 +81,7 @@ class CommentApiIntegrationTest {
 		registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
 				() -> "http://localhost:" + JWKS_SERVER.getAddress().getPort() + "/.well-known/jwks.json");
 		registry.add("eureka.client.enabled", () -> "false");
+		registry.add("spring.kafka.listener.auto-startup", () -> "false");
 		registry.add("spring.cloud.config.enabled", () -> "false");
 	}
 
@@ -89,6 +90,15 @@ class CommentApiIntegrationTest {
 
 	@MockitoBean
 	OutboxPublisher outboxPublisher;
+
+	@MockitoBean
+	com.hwymin.comment.domain.port.PostLookup postLookup;
+
+	@org.junit.jupiter.api.BeforeEach
+	void postExists() {
+		org.mockito.Mockito.when(postLookup.find(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+				.thenReturn(java.util.Optional.of(new com.hwymin.comment.domain.port.PostLookup.PostInfo(alice, true)));
+	}
 
 	@Autowired
 	JdbcTemplate jdbc;

@@ -37,10 +37,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -56,17 +52,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-/**
- * post-service (producer) và feed-service (consumer) chạy như hai ứng dụng thật, chung một Postgres (hai database
- * postdb/feeddb) và một Kafka. Test chỉ đi qua cổng công khai: HTTP vào post-service, SQL và Kafka để quan sát.
- */
 @TestMethodOrder(MethodOrderer.MethodName.class)
 class PostFeedOutboxTest {
 
 	static final String TOPIC = "post.post.created.v1";
 	static final Duration TIMEOUT = Duration.ofMinutes(10);
 
-	// UUID cố định trùng với dữ liệu mẫu trong V1__feed.sql: u1 có hai follower là u2 và u3.
 	static final UUID U1 = UUID.fromString("11111111-1111-1111-1111-111111111111");
 	static final UUID U2 = UUID.fromString("22222222-2222-2222-2222-222222222222");
 	static final UUID U3 = UUID.fromString("33333333-3333-3333-3333-333333333333");
@@ -77,14 +68,11 @@ class PostFeedOutboxTest {
 	static ConfigurableApplicationContext feedApp;
 	static JdbcTemplate postDb;
 	static JdbcTemplate feedDb;
-	static int postPort;
 
-	static final HttpClient http = HttpClient.newHttpClient();
 	static final JsonMapper json = JsonMapper.builder().build();
 
 	@BeforeAll
 	static void startInfrastructureAndApplications() throws Exception {
-		// Chạy đúng script khởi tạo mà docker/compose.infra.yml mount, để script đó cũng được kiểm chứng.
 		Path initScript = Path.of("..", "..", "docker", "initdb", "01-create-service-databases.sql").toAbsolutePath()
 				.normalize();
 		assertThat(initScript).exists();
@@ -94,20 +82,16 @@ class PostFeedOutboxTest {
 		postgres.start();
 		kafka.start();
 
-		// Một partition: các bài kiểm tra dựa vào thứ tự FIFO của topic (xem t2_...).
 		try (AdminClient admin = AdminClient.create(Map.of("bootstrap.servers", kafka.getBootstrapServers()))) {
 			admin.createTopics(List.of(new NewTopic(TOPIC, 1, (short) 1))).all().get();
 		}
 
 		postApp = startApplication(PostServiceApplication.class, "post-service", "postdb",
-				// T3 cần ép lỗi sau khi ghi outbox. OutboxRecorder khai báo @ConditionalOnMissingBean nên bản này thay được.
 				context -> ((GenericApplicationContext) context).registerBean(FailAfterInsertOutboxRecorder.class),
 				"--hwymin.outbox.poll-interval=PT0.2S");
-		// Boot tự gắn bean RecordInterceptor vào listener container: dùng để QUAN SÁT việc giao message (xem t2_...).
 		feedApp = startApplication(FeedServiceApplication.class, "feed-service", "feeddb",
 				context -> ((GenericApplicationContext) context).registerBean(DeliveryProbe.class));
 
-		postPort = Integer.parseInt(postApp.getEnvironment().getProperty("local.server.port"));
 		postDb = jdbc("postdb");
 		feedDb = jdbc("feeddb");
 	}
@@ -128,35 +112,29 @@ class PostFeedOutboxTest {
 		}
 	}
 
-	// ------------------------------------------------------------------------------------------------ T1
-
 	@Test
 	void t1_postIsFannedOutToFollowersAndOutboxEventIsPublished() throws Exception {
 		UUID postId = createPost(U1, "hello followers");
 
 		await().atMost(TIMEOUT).untilAsserted(() -> assertThat(
 				feedDb.queryForList("select user_id from feed_entry where post_id = ?", UUID.class, postId))
-				.containsExactlyInAnyOrder(U2, U3));
+				.containsExactlyInAnyOrder(U1, U2, U3));
 		await().atMost(TIMEOUT).untilAsserted(() -> assertThat(postDb.queryForObject(
 				"select count(*) from outbox_event where aggregate_id = ? and published_at is not null and attempts = 0",
 				Long.class, postId.toString())).isEqualTo(1L));
 	}
-
-	// ------------------------------------------------------------------------------------------------ T2
 
 	@Test
 	void t2_redeliveredEventIsProcessedOnlyOnce() throws Exception {
 		UUID postId = createPost(U1, "delivered twice");
 		await().atMost(TIMEOUT).untilAsserted(() -> assertThat(
 				feedDb.queryForList("select user_id from feed_entry where post_id = ?", UUID.class, postId))
-				.containsExactlyInAnyOrder(U2, U3));
+				.containsExactlyInAnyOrder(U1, U2, U3));
 
 		ConsumerRecord<String, String> original = awaitRecordFor(postId);
-		// Khoá partition phải là authorId (không phải id bài viết), để post cùng tác giả giữ thứ tự.
 		assertThat(original.key()).isEqualTo(U1.toString());
 		UUID eventId = UUID.fromString(json.readTree(original.value()).path("eventId").asString());
 
-		// Bắn lại Y NGUYÊN message (cùng eventId), như khi Kafka giao lại hoặc publisher gửi lại sau sự cố.
 		try (KafkaProducer<String, String> producer = new KafkaProducer<>(Map.of(
 				ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers(),
 				ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class,
@@ -164,9 +142,6 @@ class PostFeedOutboxTest {
 			producer.send(new ProducerRecord<>(TOPIC, original.key(), original.value())).get();
 		}
 
-		// Không có gì thay đổi khi bản trùng bị bỏ qua, nên không có gì để chờ. Dùng "mốc chặn": một post của tác giả
-		// không có follower, gửi SAU bản trùng. Topic một partition là FIFO, nên khi consumed_event của mốc xuất hiện
-		// thì bản trùng chắc chắn đã được xử lý xong. (Mốc không có follower nên không làm đổi số feed_entry.)
 		UUID sentinelPostId = createPost(UUID.randomUUID(), "barrier: sent after the duplicate");
 		UUID sentinelEventId = postDb.queryForObject("select id from outbox_event where aggregate_id = ?", UUID.class,
 				sentinelPostId.toString());
@@ -174,27 +149,23 @@ class PostFeedOutboxTest {
 				"select count(*) from consumed_event where event_id = ?", Long.class, sentinelEventId)).isEqualTo(1L));
 
 		assertThat(feedDb.queryForObject("select count(*) from feed_entry where post_id = ?", Long.class, postId))
-				.isEqualTo(2L);
+				.isEqualTo(3L);
 		assertThat(feedDb.queryForObject("select count(*) from consumed_event where event_id = ?", Long.class,
 				eventId)).isEqualTo(1L);
 
-		// Số dòng DB đúng chưa đủ: nếu không có InboxGuard, bản trùng vẫn bị khoá chính của feed_entry chặn và DB vẫn
-		// đúng, chỉ khác là listener báo lỗi. Nên kiểm tra thêm: bản trùng ĐÃ tới listener và được xử lý KHÔNG lỗi.
 		assertThat(DeliveryProbe.failures.get()).as("the duplicate must be skipped by the inbox, not fail").isZero();
 		assertThat(DeliveryProbe.succeeded.stream().filter(original.value()::equals).count())
 				.as("the duplicate must really be delivered to the listener").isEqualTo(2L);
 	}
 
-	// ------------------------------------------------------------------------------------------------ T3
-
 	@Test
 	void t3_failureAfterOutboxInsertRollsBackBothPostAndOutbox() {
-		// Tác giả riêng của test này để đếm theo tác giả, không lẫn dữ liệu của các test khác trong cùng database.
 		UUID author = UUID.randomUUID();
 
 		FailAfterInsertOutboxRecorder.armed = true;
 		try {
-			assertThatThrownBy(() -> postApp.getBean(CreatePostUseCase.class).create(author, "must be rolled back"))
+			assertThatThrownBy(() -> postApp.getBean(CreatePostUseCase.class).create(author, "must be rolled back", "PUBLIC",
+					List.of()))
 					.hasMessageContaining("simulated failure");
 		}
 		finally {
@@ -207,21 +178,14 @@ class PostFeedOutboxTest {
 				author.toString())).isZero();
 	}
 
-	// ------------------------------------------------------------------------------------------------ T4
-
 	@Test
 	void t4_eachServiceOwnsOnlyItsOwnTables() {
-		assertThat(tables(postDb)).containsExactlyInAnyOrder("post", "outbox_event", "flyway_schema_history");
-		assertThat(tables(feedDb)).containsExactlyInAnyOrder("follower", "feed_entry", "consumed_event", "blocked_user",
-				"flyway_schema_history");
+		assertThat(tables(postDb)).containsExactlyInAnyOrder("post", "media", "post_media", "story", "story_media",
+				"outbox_event", "flyway_schema_history");
+		assertThat(tables(feedDb)).containsExactlyInAnyOrder("follower", "feed_entry", "feed_backfill_job",
+				"system_feed_entry", "blocked_pair", "consumed_event", "flyway_schema_history");
 	}
 
-	// ------------------------------------------------------------------------------------------------ helpers
-
-	/**
-	 * Ghi outbox rồi ném lỗi, MỖI KHI được bật. Flush trước khi ném để hai câu INSERT (post và outbox_event) thật sự
-	 * đã chạy trong transaction; nếu không, lỗi xảy ra trước khi có gì được ghi và test qua một cách vô nghĩa.
-	 */
 	public static class FailAfterInsertOutboxRecorder extends OutboxRecorder {
 
 		static volatile boolean armed;
@@ -246,7 +210,6 @@ class PostFeedOutboxTest {
 		}
 	}
 
-	/** Ghi lại mỗi message listener của feed-service xử lý xong, và mỗi lần nó ném lỗi. */
 	public static class DeliveryProbe implements RecordInterceptor<Object, Object> {
 
 		static final List<Object> succeeded = new CopyOnWriteArrayList<>();
@@ -272,8 +235,6 @@ class PostFeedOutboxTest {
 
 	static ConfigurableApplicationContext startApplication(Class<?> application, String module, String database,
 			ApplicationContextInitializer<ConfigurableApplicationContext> initializer, String... extraArguments) {
-		// Cả hai service đều có application.yml ở gốc classpath; khi chung một classpath chỉ file đầu tiên thắng. Nên
-		// trỏ thẳng tới file của từng service: test vẫn chạy bằng cấu hình thật của service, chỉ ghi đè hạ tầng.
 		Path config = Path.of("..", module, "src", "main", "resources", "application.yml").toAbsolutePath()
 				.normalize();
 		assertThat(config).exists();
@@ -281,10 +242,7 @@ class PostFeedOutboxTest {
 		List<String> arguments = new ArrayList<>(List.of(
 				"--spring.config.location=" + config.toUri(),
 				"--spring.cloud.config.enabled=false",
-				// Classpath test có Camunda starter (do workflow-orchestrator); hai service này không dùng Zeebe.
 				"--camunda.client.enabled=false",
-				// Test tự đủ (Testcontainers), không cần eureka-server thật đang chạy; tắt để tránh log ồn / chờ
-				// timeout kết nối khi máy chạy test không có Docker infra group.
 				"--eureka.client.enabled=false",
 				"--server.port=0",
 				"--spring.datasource.url=jdbc:postgresql://" + postgres.getHost() + ":" + postgres.getMappedPort(5432)
@@ -314,18 +272,10 @@ class PostFeedOutboxTest {
 				String.class).stream().collect(Collectors.toSet());
 	}
 
-	static UUID createPost(UUID authorId, String content) throws Exception {
-		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + postPort + "/posts"))
-				.header("Content-Type", "application/json")
-				.POST(HttpRequest.BodyPublishers
-						.ofString("{\"authorId\":\"%s\",\"content\":\"%s\"}".formatted(authorId, content)))
-				.build();
-		HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
-		assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
-		return UUID.fromString(json.readTree(response.body()).path("postId").asString());
+	static UUID createPost(UUID authorId, String content) {
+		return postApp.getBean(CreatePostUseCase.class).create(authorId, content, "PUBLIC", List.of()).post().getId();
 	}
 
-	/** Đọc topic từ đầu bằng một group riêng (không ảnh hưởng feed-service) để lấy đúng message của bài viết này. */
 	static ConsumerRecord<String, String> awaitRecordFor(UUID postId) {
 		try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(Map.of(
 				ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers(),

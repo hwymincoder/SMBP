@@ -5,6 +5,8 @@ import com.hwymin.comment.application.exception.CommentNotFoundException;
 import com.hwymin.comment.application.exception.InvalidCommentException;
 import com.hwymin.comment.application.exception.InvalidCursorException;
 import com.hwymin.comment.application.exception.NotCommentAuthorException;
+import com.hwymin.comment.application.exception.PostNotFoundException;
+import com.hwymin.comment.application.exception.PostUnavailableException;
 import com.hwymin.comment.application.exception.ReplyDepthExceededException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +23,16 @@ class CommentExceptionHandler {
 	@ExceptionHandler(CommentNotFoundException.class)
 	ResponseEntity<Problem> notFound(CommentNotFoundException ex) {
 		return problem(HttpStatus.NOT_FOUND, "COMMENT_NOT_FOUND", ex);
+	}
+
+	@ExceptionHandler(PostNotFoundException.class)
+	ResponseEntity<Problem> postNotFound(PostNotFoundException ex) {
+		return problem(HttpStatus.NOT_FOUND, "POST_NOT_FOUND", ex);
+	}
+
+	@ExceptionHandler(PostUnavailableException.class)
+	ResponseEntity<Problem> postUnavailable(PostUnavailableException ex) {
+		return problem(HttpStatus.SERVICE_UNAVAILABLE, "DEPENDENCY_UNAVAILABLE", ex);
 	}
 
 	@ExceptionHandler(NotCommentAuthorException.class)

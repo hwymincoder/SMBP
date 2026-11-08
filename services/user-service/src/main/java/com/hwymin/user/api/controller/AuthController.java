@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Phiên đăng nhập: đăng nhập, làm mới token, đăng xuất, quên / đặt lại mật khẩu. */
 @RestController
-@RequestMapping("/users")
+@RequestMapping("/api/v1/auth")
 class AuthController {
 
 	private static final int MAX_DEVICE_ID_LENGTH = 255;

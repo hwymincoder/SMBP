@@ -21,11 +21,27 @@ spring:
     locations: classpath:db/migration/feed
   jpa:
     open-in-view: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:${USER_SERVICE_PORT:8001}/.well-known/jwks.json
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 500ms
   kafka:
     bootstrap-servers: localhost:${KAFKA_PORT:29092}
     consumer:
       # Group mới (chưa có offset) đọc từ đầu topic thay vì bỏ lỡ các event đã có: fan-out an toàn nhờ InboxGuard chống trùng.
       auto-offset-reset: earliest
+
+clients:
+  post-service-url: http://localhost:${POST_SERVICE_PORT:8002}
+  user-service-url: http://localhost:${USER_SERVICE_PORT:8001}
+  interaction-service-url: http://localhost:${INTERACTION_SERVICE_PORT:8007}
+  comment-service-url: http://localhost:${COMMENT_SERVICE_PORT:8005}
 
 eureka:
   client:

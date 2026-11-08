@@ -4,12 +4,11 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <!-- Service kế thừa spring-boot-starter-parent trực tiếp (không kế thừa services/pom.xml), giống infra/*. -->
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
         <version>4.0.6</version>
-        <relativePath/> <!-- lookup parent from repository -->
+        <relativePath/>
     </parent>
 
     <groupId>com.hwymin</groupId>
@@ -23,8 +22,6 @@
         <java.version>21</java.version>
         <spring-cloud.version>2025.1.1</spring-cloud.version>
 
-        <!-- ArchUnit không nằm trong BOM của Spring Boot nên phải ghi version. 1.5.0 đã kiểm chứng chạy được với
-             JUnit Jupiter/Platform 6.0.3 (do Boot 4.0.6 quản lý) trên Java 21 - xem post-service. -->
         <archunit.version>1.5.0</archunit.version>
     </properties>
 
@@ -52,7 +49,6 @@
             <artifactId>spring-boot-starter-kafka</artifactId>
         </dependency>
 
-        <!-- Schema chỉ do Flyway quản lý. Flyway 10+ cần module riêng cho từng loại DB. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-flyway</artifactId>
@@ -67,20 +63,19 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!--
-            Chỉ để dòng spring.config.import=optional:configserver: trong application.yml được nhận diện.
-            Service KHÔNG phụ thuộc config-server: optional nên chạy bình thường khi config-server không chạy.
-        -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-config</artifactId>
         </dependency>
 
-        <!-- Đăng ký với eureka-server để api-gateway (và service khác) tìm được bằng tên logic thay vì host:port cứng.
-             defaultZone lấy cổng qua biến môi trường, khớp quy ước DB_PORT/KAFKA_PORT đã dùng cho các biến khác. -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
         </dependency>
 
         <dependency>
@@ -89,9 +84,6 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- Test kiến trúc (xem ArchitectureTest): lõi archunit + @Test của Jupiter. archunit-junit5 cũng chạy được với
-             JUnit của Boot 4.0.6 (đã thử ở post-service), nhưng nó thêm một test engine riêng vào surefire mà không
-             đem lại gì ở đây. -->
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit</artifactId>
@@ -118,7 +110,6 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
-                    <!-- Jar chạy được là *-exec.jar; jar thường vẫn là artifact chính để messaging-e2e phụ thuộc vào được. -->
                     <classifier>exec</classifier>
                 </configuration>
             </plugin>

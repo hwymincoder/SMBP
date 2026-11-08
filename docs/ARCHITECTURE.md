@@ -21,7 +21,8 @@ The rule that runs through everything: **libraries know nothing about services**
 | Spring Boot | **4.0.6** | Both layers (library and infra) |
 | Spring Framework | 7.0.7 | Managed by Spring Boot 4.0.6 |
 | PostgreSQL | 16-alpine | Via Docker |
-| Redis | 7-alpine | Used by api-gateway (rate limiting / session) |
+| Redis | 7-alpine | OTPs in user-service, first-page feed cache in feed-service |
+| MinIO | Chainguard build, pinned by digest | Avatars, post images, story images |
 | Kafka | 4.1.2 (KRaft, 1 broker) | Events for the saga. Matches the kafka-clients version Spring Boot 4.0.6 manages |
 | Camunda 8 (Zeebe + Operate) | 8.9.21 | Workflow orchestration. Dev only: H2 storage, no Elasticsearch |
 | Spring Cloud | 2025.1.1 | Infra layer only |
@@ -52,21 +53,21 @@ SMBP/
 │
 ├── services/                      # Layer 3 — business logic (MSS_G7 target: user/post/friend/feed/comment/notification/interaction)
 │   ├── pom.xml                    #   aggregator
-│   ├── user-service/              #   empty shell: Auth, Profile, User Type (:8001)
-│   ├── post-service/              #   sample producer: post + outbox_event in one transaction (:8002)
-│   ├── friend-service/            #   real producer: friendship + outbox_event, same pattern as post-service (:8003)
-│   ├── feed-service/              #   sample consumer: inbox guard + fan-out into its own DB (:8004)
+│   ├── user-service/              #   auth (JWT RS256 + JWKS, refresh rotation), OTP, profile, avatar, search (:8001)
+│   ├── post-service/              #   posts, media upload (MinIO), stories; post + outbox_event in one transaction (:8002)
+│   ├── friend-service/            #   requests, friendships, blocks; outbox producer (:8003)
+│   ├── feed-service/              #   inbox guard + fan-out into its own DB, system feed, backfill steps, hydration (:8004)
 │   ├── comment-service/           #   comments, one-level replies, mentions, images; outbox producer (:8005)
-│   ├── notification-service/      #   empty shell: Events, Realtime, Inbox (:8006)
-│   ├── interaction-service/       #   minimal shell: port/DB still TBD per the diagram (:8007)
+│   ├── notification-service/      #   stores, groups and pushes notifications (SSE); sends OTP emails (:8006)
+│   ├── interaction-service/       #   reactions on posts and comments, batch counts, who reacted (:8007)
 │   ├── workflow-orchestrator/     #   runs every Zeebe saga (currently friend-backfill): BPMN + workers + compensation (:8085)
 │   └── messaging-e2e/             #   test-only: the services + Kafka + Postgres (+ Camunda) via Testcontainers (needs Docker)
 │
 └── docker/
-    ├── compose.infra.yml          # postgres, redis, config-server, eureka-server, api-gateway
+    ├── compose.infra.yml          # postgres, redis, minio, config-server, eureka-server, api-gateway
     ├── compose.messaging.yml      # kafka (KRaft) + kafka-ui
     ├── compose.workflow.yml       # Camunda 8.9: Zeebe + Operate
-    ├── initdb/                    # Creates postdb, feeddb and backfilldb (one database per service) on first Postgres start
+    ├── initdb/                    # Creates one database per service on first Postgres start
     ├── .env.example               # Template for docker/.env (the real .env is git-ignored)
     └── README.md                  # Commands, ports, RAM estimate
 ```
@@ -90,7 +91,7 @@ Three foundational services, each a Spring Boot app packaged with `spring-boot-m
 |---|---|---|
 | `config-server` | Centralised configuration, backed by a private git repo | 8071 |
 | `eureka-server` | Service registry so services can find each other | 8070 |
-| `api-gateway` | Single entry point (no routes yet — see section 8); rate limiter and circuit breaker beans ready | 8072 |
+| `api-gateway` | Single entry point: JWT validation, CORS, per-route timeouts and body limits, circuit breakers, common JSON errors | 8072 |
 
 `infra/pom.xml` is an aggregator whose `<parent>` points at the root, **but the child modules still inherit `spring-boot-starter-parent`** — in Maven, the aggregator relationship (`<modules>`) and the inheritance relationship (`<parent>`) are independent.
 
@@ -100,21 +101,21 @@ Three foundational services, each a Spring Boot app packaged with `spring-boot-m
 
 `messaging-e2e` has the tests for those slices (`t1`..`t4` for outbox/inbox, `t5`..`t10` for the workflow, on a real `camunda/camunda` container built from `docker/compose.workflow.yml`). It is a separate test-only module because the end-to-end test needs both services in one JVM, which neither service can do without depending on the other. The services publish a plain jar (the main artifact, used by that module) and a runnable `*-exec.jar`. **`./mvnw clean verify` at the root now needs a running Docker daemon** (Testcontainers); exclude the module with `-pl '!services/messaging-e2e'` when Docker is not available.
 
-`workflow-orchestrator` is the reference slice for a **saga on Camunda 8 (Zeebe)**: a `friendship.created` event starts a `friend-backfill` process that fetches a friend's recent posts, bulk-inserts them into the feed, and confirms; if the confirm step finds the user blocked, the compensation deletes exactly what the workflow inserted. Rules the code follows:
+`workflow-orchestrator` is the reference slice for a **saga on Camunda 8 (Zeebe)**: a `friendship.created` event starts a `friend-backfill` process that fetches candidate posts of both users, collects reaction, comment and mutual-friend signals in parallel, ranks and inserts the posts into both feeds in one call, and confirms; if the confirm step finds the pair blocked, the compensation deletes exactly what the workflow inserted. The formula lives in `RankingPolicy` (feed-service, see [FRIEND_BACKFILL_RANKING.md](FRIEND_BACKFILL_RANKING.md)). Rules the code follows:
 
 - **Zeebe holds all saga state.** No saga classes, no `saga_*` tables, no recovery job in the services: the orchestrator only starts instances (`InboxGuard` first) and serves jobs. Its own database has just `consumed_event`.
 - **One retry layer: Zeebe job retries.** The HTTP client has automatic retries switched off explicitly (Apache HttpClient retries by default, even on `503` + `Retry-After`, which would multiply every job attempt invisibly). Test `t9` checks the request count equals the job attempts.
 - **Three-way decision on a job failure** (`JobFailureHandler`): transient (timeout, 5xx, 408, 429) → `failJob` with one retry less; permanent (400, bug) → `failJob(retries=0)` → incident, no compensation; business rule (`409 USER_BLOCKED`) → `throwError` → BPMN error boundary → compensation.
-- **Compensation only undoes what the workflow created.** `feed_entry.created_by_workflow_key` (the process instance key) marks rows the workflow inserted with `INSERT ... ON CONFLICT (user_id, post_id) DO NOTHING`. A row the normal fan-out already wrote keeps `NULL`, so the compensating `DELETE ... WHERE created_by_workflow_key = ?` never touches it. Never resolve the collision by overwriting or deleting first.
-- **A BPMN compensation handler only runs for an activity that has completed.** So the business check lives in a step *after* `bulk-insert-feed` (`confirm-backfill`); if `bulk-insert-feed` itself threw the business error its handler would never run (verified on Zeebe 8.9.21).
+- **Compensation only undoes what the workflow created.** `feed_entry.backfill_job_id` points at the `feed_backfill_job` row of the workflow and marks rows inserted with `INSERT ... ON CONFLICT (user_id, post_id) DO NOTHING`. A row the normal fan-out already wrote keeps `NULL`, so the compensating `DELETE ... WHERE backfill_job_id = ?` never touches it. Never resolve the collision by overwriting or deleting first.
+- **A BPMN compensation handler only runs for an activity that has completed.** So the business check lives in a step *after* `rank-insert-feed` (`confirm-backfill`); if `rank-insert-feed` itself threw the business error its handler would never run (verified on Zeebe 8.9.21).
 
-`friend-service` is now a real producer, same pattern as `post-service`: `POST /friendships` writes a `friendship` row and a `friend.friendship.created.v1` outbox row in one `@Transactional` (`CreateFriendshipUseCase`), and `OutboxPublisher` sends it. This is the same event `workflow-orchestrator` already consumed from tests only — the contract (topic name, `{friendshipId, userId, friendId, createdAt}` payload) needed no change on the orchestrator side.
+`friend-service` is a real producer, same pattern as `post-service`: `POST /api/v1/friends/requests` creates a pending `friend_request`, and accepting it writes the `friendship` rows and a `friend.friendship.created.v1` outbox row in one `@Transactional`. `OutboxPublisher` sends it, and both feed-service and `workflow-orchestrator` consume it.
 
-**Eureka:** every business service (`user-service`, `post-service`, `friend-service`, `feed-service`, `comment-service`, `notification-service`, `interaction-service`, `workflow-orchestrator`) now has `spring-cloud-starter-netflix-eureka-client` and registers with `eureka-server` (`eureka.client.service-url.defaultZone`, verified against a real Eureka registry). Registration failing does not block startup (client retries in the background); `api-gateway` still has no routes to use it (see section 8).
+**Eureka:** every business service (`user-service`, `post-service`, `friend-service`, `feed-service`, `comment-service`, `notification-service`, `interaction-service`, `workflow-orchestrator`) now has `spring-cloud-starter-netflix-eureka-client` and registers with `eureka-server` (`eureka.client.service-url.defaultZone`, verified against a real Eureka registry). Registration failing does not block startup (client retries in the background); `api-gateway` routes to them through `lb://<service>`.
 
 #### Package layout of a service
 
-Every service uses the same layout under its root package `com.hwymin.<service>`. **A layer with nothing to hold is not created** (`post-service` has no `infrastructure/` and no `config/`; the orchestrator has no `api/`), and there are no placeholder classes to fill a layer. The layout is deliberately not split further (no `domain/aggregate` vs `domain/entity`).
+Every service uses the same layout under its root package `com.hwymin.<service>`. **A layer with nothing to hold is not created** (`friend-service` has no `infrastructure/`; the orchestrator has no `api/`), and there are no placeholder classes to fill a layer. The layout is deliberately not split further (no `domain/aggregate` vs `domain/entity`).
 
 ```
 com/hwymin/<service>/
@@ -128,7 +129,7 @@ com/hwymin/<service>/
 │   ├── entity/          # JPA entities and their id classes
 │   ├── repository/      # Spring Data interfaces, plus plain interfaces for the ports below
 │   ├── event/           # contracts THIS service issues and owns (post-service: PostCreatedPayload)
-│   └── failure/, port/  # only where needed (orchestrator: the three failure types, WorkflowStarter)
+│   └── failure/, port/  # only where needed (orchestrator: the three failure types; ports listed below)
 ├── infrastructure/
 │   ├── persistence/     # implementations of domain ports (feed-service: FeedBackfillJdbcRepository)
 │   ├── messaging/       # Kafka listeners; dto/ = JSON shapes of OTHER services' events that we only read
@@ -141,10 +142,17 @@ com/hwymin/<service>/
 
 **Why JPA is allowed in `domain/`.** This is a layered architecture with an enforced dependency direction, not "pure" clean architecture. `domain/` deliberately carries `jakarta.persistence` annotations and Spring Data repositories. The pure form needs a separate POJO domain model, a JPA entity, and mappers in both directions: it doubles the data-layer code and adds a layer where bugs breed (a forgotten field mapping, lost dirty checking, lazy loading), to buy the ability to swap the ORM, which will not happen in a 10-week project. The rule keeps what matters: business code does not know HTTP, Kafka, Zeebe or raw SQL.
 
-**Two ports, and why only two.** A port (an interface in `domain/` implemented in `infrastructure/`) exists only where the use case must call *out* to something whose technology would otherwise leak into it:
+**Ports, and when to add one.** A port (an interface in `domain/` implemented in `infrastructure/`) exists only where the use case must call *out* to something whose technology would otherwise leak into it: raw SQL with rules that matter, another service over HTTP, object storage, Redis, SSE or Zeebe.
 
-- `FeedBackfillRepository` (`feed-service`): the backfill is raw SQL with rules that matter (`ON CONFLICT DO NOTHING`, delete only rows carrying the workflow's own key). The use case says *what* it needs; the SQL and its warning comments live in `FeedBackfillJdbcRepository`.
-- `WorkflowStarter` (`workflow-orchestrator`): Zeebe has its own vocabulary (message names, correlation keys, REST `409` vs gRPC `ALREADY_EXISTS`). `ZeebeWorkflowStarter` keeps all of it, so `StartBackfillUseCase` has no `io.camunda` import.
+| Service | Ports | Implemented by |
+|---|---|---|
+| feed-service | `FeedEntryStore`, `BackfillJobStore`, `SystemFeedStore` (in `domain/repository`); `PostCatalog`, `ProfileDirectory`, `EngagementReader`, `FeedCache` | `infrastructure/persistence` (`INSERT ... ON CONFLICT DO NOTHING`, delete only rows carrying the workflow's own key), `client/`, `cache/` |
+| post-service | `MediaStorage`, `RelationshipPort` | `infrastructure/storage/MinioMediaStorage`, `client/FriendServiceClient` |
+| user-service | `AvatarStorage` | `infrastructure/storage` |
+| comment-service | `PostLookup` | `infrastructure/client` |
+| interaction-service | `TargetLookup` | `infrastructure/client` |
+| notification-service | `ActorDirectory`, `FriendDirectory`, `NotificationPusher` | `infrastructure/client`, `realtime/SseHub` |
+| workflow-orchestrator | `WorkflowStarter` | `infrastructure/workflow/ZeebeWorkflowStarter` (message names, correlation keys, REST `409` vs gRPC `ALREADY_EXISTS`), so `StartBackfillUseCase` has no `io.camunda` import |
 
 Everything else is not wrapped on purpose. Spring Data repositories are already interfaces the use cases depend on; controllers and Kafka listeners are entry points, so they call *in* and the dependency already points the right way; the HTTP clients and the workers both live in `infrastructure/`, so no use case calls them. Do not add an interface just to have one.
 
@@ -189,7 +197,7 @@ A consequence of (3): because there is no BOM, **every version must be written e
               ▼                  ▼                  ▼
      ┌─────────────────┐  ┌──────────────┐  ┌──────────────┐
      │  eureka-server  │  │ api-gateway  │  │   services   │
-     │     :8070       │◄─│    :8072     │  │  (none yet)  │
+     │     :8070       │◄─│    :8072     │  │  (8 apps)    │
      └─────────────────┘  └──────┬───────┘  └──────────────┘
       register & look up         │ route requests
       services                   ▼
@@ -252,6 +260,8 @@ Spring Boot 4 also broke things that compile cleanly and only fail at runtime (o
 - All three services follow the same layered package layout, with the dependency direction enforced by one ArchUnit test per service (see 4.3).
 - `library/hwymin-messaging` and the `post-service` → Kafka → `feed-service` slice (transactional outbox, idempotent consumer, database per service), covered by four end-to-end tests.
 - `workflow-orchestrator`: a Zeebe workflow with compensation, three-way failure handling and a single retry layer, covered by six end-to-end tests on a real Camunda container plus unit tests for the decision tree.
+- Every consumer uses a dead-letter topic: `DeadLetterConfiguration` in `hwymin-messaging` retries a record 3 times, then publishes it to `<topic>.DLT`.
+- All business services are implemented, with uploads in MinIO (bucket `smbp-media`, public read, random UUID object keys). See [E2E-FLOWS.md](E2E-FLOWS.md) for every API and flow.
 
 **Handled, worth remembering:**
 
@@ -264,10 +274,8 @@ Spring Boot 4 also broke things that compile cleanly and only fail at runtime (o
 | **Jackson 2 vs Jackson 3 — HIGH, silent** | Spring Boot 4 uses Jackson 3 (`tools.jackson`) for Spring MVC; `hwymin-common` / `hwymin-core` still use Jackson 2 (`com.fasterxml`). Every `ObjectMapper` setting in `hwymin-core` (date formats, `NON_EMPTY`, naming strategy, modules) therefore **silently does not apply** to the JSON a service returns over REST. It compiles, the context boots, and the response body is simply formatted differently from what the library intends. A smoke test showed both beans side by side: `objectMapper` (Jackson 2, library) and `jacksonJsonMapper` (Jackson 3, Boot). Fix by moving the library's JSON configuration and `JsonUtils` to Jackson 3, or by wiring MVC to the library's Jackson 2 mapper through Boot's Jackson 2 compatibility module. **Do this before the first service returns JSON to a client.** |
 | Rotate `ENCRYPT_KEY` | The old `encrypt.key` was committed to git and must be treated as leaked. Rotate it and re-encrypt every `{cipher}` value in the private config repo (both outside this repo). |
 | Libraries are almost untested | `hwymin-core` has one test, `DisableDatabaseAutoConfigTest`, which guards the `excludeName` list of `@DisableDatabaseAutoConfig` against Spring Boot renaming or moving those classes. Everything else in `hwymin-common` / `hwymin-core` has no tests yet, so `verify` otherwise proves only compile and packaging. `jasypt-spring-boot` 3.0.5 is kept but its encryption path was not exercised on Boot 4. |
-| Kafka listeners drop a record after the default retries | `feed-service` and `workflow-orchestrator` use Spring Kafka's default error handler: a failing record is retried a few times and then skipped. If Zeebe is down long enough, a `FriendshipCreated` event is lost. Production needs a dead-letter topic (`DeadLetterPublishingRecoverer`). |
 | Workflow and messaging stacks are DEV configuration | Zeebe runs one node with `partitionCount=1` / `replicationFactor=1` (**production must be 3**), storage is H2 instead of Elasticsearch/OpenSearch/PostgreSQL, and the Camunda API is open (`unprotectedApi`, demo user) behind `127.0.0.1` only. Kafka is a single broker with every replication factor 1. |
-| `api-gateway` has no routes | `routeConfig()` returns an empty `RouteLocator`; the tutorial routes were removed. All business services now register with Eureka, so routes can use `lb://<service>` once added. `FallbackController`, `defaultCustomizer`, `redisRateLimiter` and `userKeyResolver` are kept for that. |
-| `notification-service` is still mostly a shell; `comment-service` does not check that the post exists | `comment-service` (C-01..C-07, spec 1.3.3) accepts any `postId`: the planned fix is to consume `post.*` events (TODO Bài 7). It verifies access tokens locally against the user-service JWKS (docs/AUTH.md) and is covered by an integration test on a Postgres container. `interaction-service` also has no datasource/Flyway/Kafka wired — the diagram itself marks its port and database "TBD". |
+| Static scores | `feed_entry.score` is computed once at insert time. The system feed is recomputed every minute; the friends feed is not. |
 
 ## 9. Common Commands
 

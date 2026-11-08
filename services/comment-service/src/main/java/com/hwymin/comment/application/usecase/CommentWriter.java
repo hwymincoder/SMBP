@@ -50,8 +50,8 @@ class CommentWriter {
 		stats.increment(saved.getPostId());
 		// Khoá partition = post_id: mọi event bình luận của một bài viết đi theo đúng thứ tự.
 		outbox.record("comment", saved.getId().toString(), COMMENT_CREATED, saved.getPostId().toString(),
-				new CommentCreatedPayload(saved.getId(), saved.getPostId(), saved.getAuthorId(), saved.getParentId(),
-						parentAuthorId, saved.getMentions(), saved.getCreatedAt()));
+				new CommentCreatedPayload(saved.getId(), saved.getPostId(), saved.getAuthorId(), saved.getPostAuthorId(),
+						saved.getParentId(), parentAuthorId, saved.getMentions(), saved.getCreatedAt()));
 		return new CommentDetails(saved, List.copyOf(rows));
 	}
 }

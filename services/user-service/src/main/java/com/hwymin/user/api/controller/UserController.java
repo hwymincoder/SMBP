@@ -15,9 +15,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Đăng ký tài khoản và xác minh email. */
-// Path "/users": khớp quy ước gateway = số nhiều của TÊN SERVICE (xem FriendController), route /users/** có sẵn.
 @RestController
-@RequestMapping("/users")
+@RequestMapping("/api/v1/auth")
 class UserController {
 
 	private final RegisterUserUseCase register;

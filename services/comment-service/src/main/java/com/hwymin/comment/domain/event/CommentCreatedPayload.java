@@ -11,6 +11,6 @@ import java.util.UUID;
  * @param parentId       NULL nếu là bình luận gốc
  * @param parentAuthorId tác giả bình luận cha; NULL nếu là bình luận gốc
  */
-public record CommentCreatedPayload(UUID commentId, UUID postId, UUID authorId, UUID parentId, UUID parentAuthorId,
-		List<UUID> mentionedUserIds, Instant createdAt) {
+public record CommentCreatedPayload(UUID commentId, UUID postId, UUID authorId, UUID postAuthorId, UUID parentId,
+		UUID parentAuthorId, List<UUID> mentionedUserIds, Instant createdAt) {
 }

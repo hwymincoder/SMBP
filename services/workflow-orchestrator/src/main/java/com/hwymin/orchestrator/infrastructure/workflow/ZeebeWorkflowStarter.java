@@ -11,16 +11,15 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Bắt đầu process instance friend-backfill trên Zeebe bằng cách publish message start event. */
 @Component
 public class ZeebeWorkflowStarter implements WorkflowStarter {
 
 	private static final Logger log = LoggerFactory.getLogger(ZeebeWorkflowStarter.class);
 
-	/** Tên message của message start event trong friend-backfill.bpmn. */
 	static final String START_MESSAGE = "friendship-created";
 
 	private final CamundaClient zeebe;
@@ -29,22 +28,23 @@ public class ZeebeWorkflowStarter implements WorkflowStarter {
 		this.zeebe = zeebe;
 	}
 
-	// Được gọi TRONG transaction của use case, sau InboxGuard. Zeebe lỗi thì ném ra, transaction rollback
-	// (consumed_event không được ghi), Kafka giao lại event. Ngược lại, nếu Zeebe đã nhận mà commit lỗi thì lần giao lại
-	// sẽ publish lần hai: hai hệ thống không có transaction chung. messageId bên dưới chặn đúng khe hở đó ở phía Zeebe.
 	@Override
-	public void startBackfill(UUID userId, UUID friendId, UUID requestId) {
+	public void startBackfill(UUID userId, UUID friendId, UUID friendshipId, UUID requestId) {
 		String correlationId = requestId.toString();
+		Map<String, Object> variables = new HashMap<>();
+		variables.put("userId", userId.toString());
+		variables.put("friendId", friendId.toString());
+		variables.put("correlationId", correlationId);
+		if (friendshipId != null) {
+			variables.put("friendshipId", friendshipId.toString());
+		}
 		try {
 			zeebe.newPublishMessageCommand()
 					.messageName(START_MESSAGE)
 					.correlationKey(correlationId)
-					// messageId + TTL > 0: Zeebe từ chối message cùng (tên, correlationKey, messageId) đang còn hạn. TTL = 0
-					// thì message không được lưu nên không có gì để so trùng.
 					.messageId(correlationId)
 					.timeToLive(Duration.ofHours(1))
-					.variables(Map.of("userId", userId.toString(), "friendId", friendId.toString(), "correlationId",
-							correlationId))
+					.variables(variables)
 					.send().join();
 		}
 		catch (ClientException ex) {
@@ -55,11 +55,6 @@ public class ZeebeWorkflowStarter implements WorkflowStarter {
 		}
 	}
 
-	/**
-	 * SDK 8.9 gửi lệnh publish qua REST mặc định, nên bản trùng bị từ chối bằng HTTP 409 (ALREADY_EXISTS); qua gRPC thì là
-	 * status ALREADY_EXISTS. Phải nhận ra CẢ HAI: trước đây chỉ nhận gRPC nên lưới an toàn messageId không bao giờ chạy,
-	 * và một event trùng bị coi là lỗi (t10 chặn lỗi này).
-	 */
 	private static boolean alreadyPublished(ClientException ex) {
 		if (ex instanceof ClientHttpException http) {
 			return http.code() == 409 && String.valueOf(http.getMessage()).contains("ALREADY_EXISTS");

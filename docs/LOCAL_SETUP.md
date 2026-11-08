@@ -1,8 +1,8 @@
 # Chạy SMBP trên máy local bằng VS Code
 
-Tài liệu này dành cho thành viên nhóm vừa pull nhánh `dev_branch`: làm theo từ trên xuống là chạy được toàn bộ service bằng VS Code và gọi được 3 luồng mẫu bằng Postman.
+Tài liệu này dành cho thành viên nhóm vừa pull nhánh `dev_branch`: làm theo từ trên xuống là chạy được toàn bộ service bằng VS Code và gọi được toàn bộ API bằng Postman.
 
-**Nguyên tắc:** mọi app Java (11 app) chạy trong **VS Code**; chỉ hạ tầng chạy trong **Docker** (PostgreSQL, Redis, Kafka, Kafka UI, Zeebe/Operate).
+**Nguyên tắc:** mọi app Java (11 app) chạy trong **VS Code**; chỉ hạ tầng chạy trong **Docker** (PostgreSQL, Redis, MinIO, Kafka, Kafka UI, Mailpit, Zeebe/Operate).
 
 > Không chạy `eureka-server` / `api-gateway` / `config-server` trong Docker khi các service chạy trong VS Code: gateway trong container sẽ không gọi tới được service trên máy bạn.
 
@@ -37,7 +37,7 @@ Gửi riêng từng người, **không commit, không gửi vào nhóm chat chun
 | `ENCRYPT_KEY` | Khoá mã hoá của config-server. File `docker/compose.infra.yml` đòi biến này cho **mọi** lệnh compose, kể cả khi chỉ bật postgres | **Có** (để chạy được lệnh docker) |
 | `GIT_USERNAME` + `GIT_TOKEN` | GitHub token chỉ-đọc để config-server clone repo private `hwymincoder/Hwymin-config` | Chỉ khi chạy config-server |
 
-Chạy 3 luồng mẫu **không cần** config-server: mọi app đều khai báo `optional:configserver:` nên thiếu nó vẫn khởi động bình thường.
+Chạy các luồng **không cần** config-server: mọi app đều khai báo `optional:configserver:` nên thiếu nó vẫn khởi động bình thường.
 
 ## 4. Tạo `docker/.env`
 
@@ -58,14 +58,14 @@ Mở `docker/.env`, sửa:
 Chạy ở thư mục gốc repo:
 
 ```bash
-docker compose -f docker/compose.infra.yml     up -d postgres redis
+docker compose -f docker/compose.infra.yml     up -d postgres redis minio
 docker compose -f docker/compose.messaging.yml up -d
 docker compose -f docker/compose.workflow.yml  up -d
 ```
 
 Lưu ý:
 
-- Dòng đầu **chỉ** bật `postgres redis`, không bật config-server/eureka/gateway trong Docker.
+- Dòng đầu **chỉ** bật `postgres redis minio`, không bật config-server/eureka/gateway trong Docker.
 - **Máy đã từng chạy cả `compose.infra.yml`**: các container `smbp_config_server`, `smbp_eureka_server`, `smbp_api_gateway` có thể **tự bật lại khi mở Docker Desktop** (restart policy) và chiếm cổng 8070–8072. Kiểm tra bằng `docker ps`; nếu có thì tắt trước khi chạy app trong VS Code:
 
   ```bash
@@ -81,7 +81,7 @@ Kiểm tra Postgres đã có đủ database:
 docker exec smbp_postgres psql -U smbp -d postgres -Atc "SELECT datname FROM pg_database WHERE datistemplate = false"
 ```
 
-Phải thấy `userdb`, `postdb`, `frienddb`, `feeddb`, `commentdb`, `notificationdb`, `backfilldb`. Nếu thiếu, xem mục [Lỗi thường gặp](#10-lỗi-thường-gặp).
+Phải thấy `userdb`, `postdb`, `frienddb`, `feeddb`, `commentdb`, `notificationdb`, `interactiondb`, `backfilldb`. Nếu thiếu, xem mục [Lỗi thường gặp](#10-lỗi-thường-gặp).
 
 ## 6. Biến môi trường cho app chạy trong VS Code: không cần làm gì
 
@@ -104,8 +104,8 @@ Mọi app (`services/*`, `infra/*`) tự nạp `docker/.env` qua `spring.config.
 
    | Cấu hình | Chạy những gì |
    |---|---|
-   | **SMBP - luồng mẫu** | eureka-server, api-gateway, post, friend, feed, workflow-orchestrator (đủ cho 3 luồng mẫu) |
-   | **SMBP - tất cả** | Như trên + user, comment, notification, interaction |
+   | **SMBP - luồng mẫu** | eureka-server, api-gateway, user, post, friend, feed, workflow-orchestrator (đủ cho đăng bài và kết bạn; tín hiệu xếp hạng coi là 0) |
+   | **SMBP - tất cả** | Như trên + comment, notification, interaction (**nên dùng**, đủ mọi chức năng) |
    | Từng app riêng | Ví dụ `post-service`, `config-server`... |
 
 4. Chọn **SMBP - luồng mẫu** → F5. Mỗi app có log riêng trong **Debug Console** (chọn app ở ô Call Stack). Dừng một app thì dừng tất cả (`stopAll`).
@@ -141,144 +141,37 @@ Mặc định mỗi service đăng ký lên Eureka bằng **tên máy** (ví d�
 | workflow-orchestrator | 8085 |
 | Camunda Operate (xem workflow) | http://localhost:8080/operate (user/pass: `demo` / `demo`) |
 | Kafka UI (xem topic, message) | http://localhost:8090 |
+| MinIO (S3 API / Console) | http://localhost:9000 / http://localhost:9001 (user/pass: `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY`) |
+| Mailpit (đọc email OTP) | http://localhost:8025 |
 | PostgreSQL | `localhost:15432` (theo `DB_PORT`), user `smbp` |
 
-user, comment, notification, interaction hiện là **service rỗng** (khởi động được nhưng chưa có API).
+## 9. Test các luồng bằng Postman
 
-## 9. Test 3 luồng mẫu bằng Postman
+Import `docs/postman/SMBP-e2e-flows.postman_collection.json` rồi làm theo [E2E-FLOWS.md](E2E-FLOWS.md): đăng ký bằng OTP (đọc mã ở Mailpit http://localhost:8025), đăng bài, upload ảnh và story qua MinIO, kết bạn, backfill có xếp hạng, bù trừ, thông báo SSE.
 
-### Chuẩn bị trong Postman
+Mọi API (trừ `/api/v1/auth/**`) cần header `Authorization: Bearer <accessToken>`. Endpoint `/internal/**` là API nội bộ, **không có route qua gateway**.
 
-Tạo một Environment với biến:
+### Chạy giao diện
 
-| Biến | Giá trị |
-|---|---|
-| `gateway` | `http://localhost:8072` |
-
-Đi qua gateway: `{{gateway}}/posts`, `{{gateway}}/friends`. Muốn bỏ qua gateway thì gọi thẳng cổng service (ví dụ `http://localhost:8002/posts`), kết quả như nhau.
-
-Endpoint `/internal/**` là API nội bộ cho workflow, **không có route qua gateway**: phải gọi thẳng cổng service.
-
-Để xem kết quả trong database, mở psql trong container (thay `feeddb` bằng DB cần xem):
+Cần Node.js 20 trở lên. Sau khi backend đã chạy:
 
 ```bash
-docker exec -it smbp_postgres psql -U smbp -d feeddb
+cd frontend
+npm install
+npm run dev
 ```
 
-(Hoặc kết nối bằng DBeaver tới `localhost:15432`.)
-
-### Luồng 1: Choreography (Outbox → Kafka → fan-out feed)
-
-Đăng bài → post-service ghi bài + event vào bảng `outbox_event` trong cùng transaction → publisher đẩy lên Kafka topic `post.post.created.v1` → feed-service ghi bài vào feed của từng follower.
-
-Dữ liệu mẫu có sẵn: user `22222222-2222-2222-2222-222222222222` và `33333333-3333-3333-3333-333333333333` đang follow user `11111111-1111-1111-1111-111111111111`.
-
-**Request**
-
-```
-POST {{gateway}}/posts
-Content-Type: application/json
-
-{
-  "authorId": "11111111-1111-1111-1111-111111111111",
-  "content": "Bài test luồng 1"
-}
-```
-
-**Kết quả mong đợi**: `201 Created`, body `{"postId": "<uuid>"}`.
-
-**Kiểm tra** (thay `<postId>`):
-
-```sql
--- trong feeddb: phải có 2 dòng, cho user 2222... và 3333...; created_by_workflow_key = NULL
-SELECT user_id, author_id, created_by_workflow_key FROM feed_entry WHERE post_id = '<postId>';
-
--- trong postdb: event đã được publish (published_at khác NULL)
-SELECT event_type, published_at FROM outbox_event WHERE aggregate_id = '<postId>';
-```
-
-Trên Kafka UI (http://localhost:8090) → Topics → `post.post.created.v1` sẽ thấy message.
-
-> Hiện **chưa có API GET feed**, nên xem feed bằng SQL.
-
-### Luồng 2: Saga orchestration (kết bạn → lấp bài cũ vào feed)
-
-Tạo kết bạn → friend-service publish `friend.friendship.created.v1` qua Kafka → workflow-orchestrator khởi động process BPMN `friend-backfill` trên Zeebe: lấy bài gần nhất của người bạn (post-service) → ghi vào feed của `userId` (feed-service) → xác nhận.
-
-Tạo 2 UUID mới, dán cố định vào các request bên dưới: **X** (người bạn, có bài viết) và **U** (người dùng). Lấy UUID bằng PowerShell `[guid]::NewGuid()` (chạy 2 lần). Không dùng `{{$randomUUID}}` của Postman ở đây: biến đó sinh UUID khác nhau ở mỗi lần gửi, nên X ở bước 1 và bước 2 sẽ không khớp.
-
-**Bước 1:** tạo vài bài cho X (gửi 2–3 lần):
-
-```
-POST {{gateway}}/posts
-Content-Type: application/json
-
-{ "authorId": "<X>", "content": "Bài của X" }
-```
-
-**Bước 2:** U kết bạn với X:
-
-```
-POST {{gateway}}/friends
-Content-Type: application/json
-
-{ "userId": "<U>", "friendId": "<X>" }
-```
-
-**Kết quả mong đợi**: `201 Created`, body `{"friendshipId": "<uuid>"}`.
-
-**Kiểm tra** sau 1–2 giây:
-
-```sql
--- trong feeddb: các bài của X đã vào feed của U;
--- created_by_workflow_key = mã process instance trên Zeebe
-SELECT post_id, author_id, created_by_workflow_key FROM feed_entry WHERE user_id = '<U>';
-```
-
-Trên Operate (http://localhost:8080/operate) → process **Friend backfill** → instance mới nhất: trạng thái **Completed**, đi qua `Fetch backfill posts → Bulk insert feed → Confirm backfill → Backfilled`.
-
-Muốn tự gọi thử API nội bộ mà workflow dùng:
-
-```
-GET http://localhost:8002/internal/posts/backfill?authorId=<X>&limit=20
-```
-
-### Luồng 3: Saga bù trừ (compensation)
-
-Giống luồng 2, nhưng U bị chặn: bước `Confirm backfill` bị feed-service từ chối (`409 USER_BLOCKED`), workflow chạy bước bù trừ **xoá các dòng feed vừa ghi**.
-
-**Bước 1:** tạo UUID mới **U2**, đánh dấu U2 bị chặn trong `feeddb`:
-
-```sql
-INSERT INTO blocked_user (user_id) VALUES ('<U2>');
-```
-
-**Bước 2:** U2 kết bạn với X (dùng lại X từ luồng 2, vì X đã có bài):
-
-```
-POST {{gateway}}/friends
-Content-Type: application/json
-
-{ "userId": "<U2>", "friendId": "<X>" }
-```
-
-Vẫn trả `201 Created`: kết bạn thành công, còn phần lấp feed chạy bất đồng bộ phía sau.
-
-**Kiểm tra:**
-
-- Operate → instance mới nhất của **Friend backfill**: đi qua `Confirm backfill → User blocked → Compensate → Delete feed entries` và kết thúc ở **Compensated**.
-- Log của workflow-orchestrator có dòng `business error USER_BLOCKED: feed-service answered 409`.
-- Trong `feeddb`, feed của U2 **trống**: các dòng đã ghi ở bước `Bulk insert feed` đã bị xoá.
-
-  ```sql
-  SELECT count(*) FROM feed_entry WHERE user_id = '<U2>';   -- 0
-  ```
+Mở http://localhost:5173. Chi tiết xem [frontend/README.md](../frontend/README.md).
 
 ## 10. Lỗi thường gặp
 
 | Triệu chứng | Nguyên nhân / cách sửa |
 |---|---|
-| Gọi qua gateway nhận `An error occurred. Please try after some time or contact support team!!!` (HTTP 200) | Đây là trang fallback của circuit breaker. (1) Mới khởi động: đợi 30–60 giây rồi thử lại. (2) Service đích chưa chạy: xem Eureka dashboard. (3) Cấu hình chạy tự tạo thiếu `EUREKA_INSTANCE_HOSTNAME=localhost` (mục 7). Gọi thẳng cổng service để biết lỗi nằm ở gateway hay ở service. |
+| Gọi qua gateway nhận `503` với `code: SERVICE_UNAVAILABLE` | (1) Mới khởi động: đợi 30–60 giây rồi thử lại. (2) Service đích chưa chạy: xem Eureka dashboard. (3) Run configuration tự tạo thiếu `EUREKA_INSTANCE_HOSTNAME=localhost` (mục 7). Gọi thẳng cổng service để biết lỗi nằm ở gateway hay ở service. |
+| Gọi qua gateway nhận `401` | Thiếu hoặc hết hạn access token (15 phút). Gọi `POST /api/v1/auth/refresh` hoặc login lại. Service vừa restart thì token cũ cũng mất hiệu lực, vì khoá ký sinh lúc khởi động. |
+| `database "interactiondb" does not exist` | Volume Postgres tạo trước khi có interaction-service: `docker exec smbp_postgres psql -U smbp -d postgres -c "CREATE DATABASE interactiondb"`. Không cần xoá volume. |
+| Upload ảnh trả `503` | MinIO chưa chạy: `docker compose -f docker/compose.infra.yml up -d minio`. |
+| `docker compose` không pull được ảnh MinIO | Không dùng `minio/minio`: dự án MinIO đã ngừng phát hành image miễn phí trên Docker Hub và Quay. Compose dùng bản build của Chainguard, ghim theo digest. Nếu digest bị gỡ, đặt `MINIO_IMAGE=cgr.dev/chainguard/minio:latest` trong `docker/.env`. |
 | `required variable ENCRYPT_KEY is missing a value` khi chạy `docker compose` | Thiếu `docker/.env` hoặc chưa điền `ENCRYPT_KEY` (mục 4). |
 | Service báo `Connection refused` tới Postgres, hoặc `password authentication failed` | App không thấy `docker/.env` (`cwd` của cấu hình chạy khác thư mục module, xem mục 6), hoặc còn biến `setx` cũ đè giá trị. |
 | `password authentication failed for user "smbp"` dù `.env` đúng | Đã đổi `DB_PASSWORD` sau khi volume Postgres được tạo (Postgres chỉ đọc mật khẩu lúc tạo volume lần đầu). Đồng bộ lại, không mất dữ liệu: `$pw=(Select-String '^DB_PASSWORD=' docker/.env).Line.Split('=',2)[1]; docker exec smbp_postgres psql -U smbp -d postgres -c "ALTER USER smbp PASSWORD '$pw'"` |

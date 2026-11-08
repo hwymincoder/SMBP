@@ -20,13 +20,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Ba nhánh của cây quyết định, kiểm tra riêng (không cần Docker). Nhánh lỗi tạm thời còn có t9 ở messaging-e2e. */
 class JobFailureHandlerTest {
 
 	private static final Duration BACKOFF = Duration.ofMillis(500);
 
 	private final JobFailureHandler handler = new JobFailureHandler(new BackfillProperties(URI.create("http://post"),
-			URI.create("http://feed"), 20, Duration.ofSeconds(2), Duration.ofSeconds(5), BACKOFF));
+			URI.create("http://feed"), URI.create("http://interaction"), URI.create("http://comment"),
+			URI.create("http://friend"), 30, 50, 90, Duration.ofSeconds(2), Duration.ofSeconds(5), BACKOFF));
 	private final JobClient client = mock(JobClient.class, Mockito.RETURNS_DEEP_STUBS);
 	private final ActivatedJob job = mock(ActivatedJob.class);
 

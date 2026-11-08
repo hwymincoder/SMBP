@@ -23,6 +23,9 @@ eureka:
     # và instance tắt đột ngột (không qua Spring Boot shutdown hook) sẽ nằm lại trong registry vô thời hạn.
     # Production nhiều node/nhiều instance thì PHẢI bật lại (self-preservation tồn tại để chịu được network partition).
     enable-self-preservation: false
+  client:
+    service-url:
+      defaultZone: http://localhost:${SERVER_PORT:${EUREKA_SERVER_PORT:8070}}/eureka/
 
 management:
   endpoints:

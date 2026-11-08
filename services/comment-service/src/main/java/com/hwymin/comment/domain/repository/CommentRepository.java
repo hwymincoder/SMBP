@@ -45,6 +45,18 @@ public interface CommentRepository extends JpaRepository<Comment, UUID> {
 	List<Comment> findRepliesAfter(@Param("parentId") UUID parentId, @Param("afterCreatedAt") Instant afterCreatedAt,
 			@Param("afterId") UUID afterId, @Param("limit") int limit);
 
+	@Modifying
+	@Query(value = """
+			UPDATE comments SET is_deleted = true, delete_reason = 'POST_DELETED', deleted_at = now(), updated_at = now()
+			WHERE post_id = :postId AND is_deleted = false""", nativeQuery = true)
+	void softDeleteByPost(@Param("postId") UUID postId);
+
+	@Query("""
+			select count(c) from Comment c
+			where c.authorId = :userId and c.postAuthorId = :postAuthorId and c.createdAt >= :since and c.deleted = false""")
+	long countAffinity(@Param("userId") UUID userId, @Param("postAuthorId") UUID postAuthorId,
+			@Param("since") Instant since);
+
 	/** Cộng/trừ ngay trong DB: hai reply đồng thời không đè lượt đếm của nhau như khi đọc-sửa-ghi qua entity. */
 	@Modifying
 	@Query(value = "UPDATE comments SET reply_count = reply_count + :delta WHERE id = :id", nativeQuery = true)

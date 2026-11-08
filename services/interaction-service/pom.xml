@@ -16,15 +16,24 @@
     <artifactId>interaction-service</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <name>interaction-service</name>
-    <description>Khung TỐI THIỂU: sơ đồ MSS_G7 ghi rõ "PORT / DB TBD" cho service này (Reaction, Counts). Cổng 8007 và
-        toàn bộ khối DB/Flyway/Kafka CHƯA thêm, chờ quyết định thật trước khi dựng thêm.</description>
+    <description>Reaction cho bài viết và bình luận, đếm theo loại, danh sách người đã thả</description>
 
     <properties>
         <java.version>21</java.version>
         <spring-cloud.version>2025.1.1</spring-cloud.version>
+
+        <!-- ArchUnit không nằm trong BOM của Spring Boot nên phải ghi version. 1.5.0 đã kiểm chứng chạy được với
+             JUnit Jupiter/Platform 6.0.3 (do Boot 4.0.6 quản lý) trên Java 21 - xem post-service. -->
+        <archunit.version>1.5.0</archunit.version>
     </properties>
 
     <dependencies>
+        <dependency>
+            <groupId>com.hwymin</groupId>
+            <artifactId>hwymin-messaging</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
@@ -32,6 +41,29 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
+
+        <!-- Schema chỉ do Flyway quản lý. Flyway 10+ cần module riêng cho từng loại DB. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
         </dependency>
 
         <!--
@@ -50,9 +82,41 @@
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
         </dependency>
 
+        <!-- Kiểm access token do user-service cấp bằng khoá công khai lấy từ JWKS (docs/AUTH.md). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Test kiến trúc (ArchitectureTest), giống post-service. -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <version>${archunit.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Test tích hợp chạy trên Postgres thật (container), vì cursor, upsert và jsonb là SQL riêng của Postgres.
+             Testcontainers 2.x, version do Spring Boot 4.0.6 quản lý (giống messaging-e2e). -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

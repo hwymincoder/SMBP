@@ -35,6 +35,9 @@ public class Comment {
 	@Column(name = "author_id", nullable = false)
 	private UUID authorId;
 
+	@Column(name = "post_author_id")
+	private UUID postAuthorId;
+
 	/** NULL = bình luận gốc. Giữ dạng UUID thay vì @ManyToOne để không vô tình kéo cả cây reply lên. */
 	@Column(name = "parent_id")
 	private UUID parentId;
@@ -87,8 +90,9 @@ public class Comment {
 	protected Comment() {
 	}
 
-	private Comment(UUID postId, UUID authorId, UUID parentId, String content, List<UUID> mentions) {
+	private Comment(UUID postId, UUID postAuthorId, UUID authorId, UUID parentId, String content, List<UUID> mentions) {
 		this.postId = postId;
+		this.postAuthorId = postAuthorId;
 		this.authorId = authorId;
 		this.parentId = parentId;
 		this.content = content;
@@ -97,8 +101,8 @@ public class Comment {
 		this.updatedAt = this.createdAt;
 	}
 
-	public static Comment root(UUID postId, UUID authorId, String content, List<UUID> mentions) {
-		return new Comment(postId, authorId, null, content, mentions);
+	public static Comment root(UUID postId, UUID postAuthorId, UUID authorId, String content, List<UUID> mentions) {
+		return new Comment(postId, postAuthorId, authorId, null, content, mentions);
 	}
 
 	/** Reply nằm cùng bài viết với bình luận cha. Chỉ một cấp: bên gọi phải chặn reply vào một reply. */
@@ -106,7 +110,7 @@ public class Comment {
 		if (parent.isReply()) {
 			throw new IllegalArgumentException("a reply cannot have replies");
 		}
-		return new Comment(parent.postId, authorId, parent.id, content, mentions);
+		return new Comment(parent.postId, parent.postAuthorId, authorId, parent.id, content, mentions);
 	}
 
 	public boolean isReply() {
@@ -146,6 +150,10 @@ public class Comment {
 
 	public UUID getPostId() {
 		return postId;
+	}
+
+	public UUID getPostAuthorId() {
+		return postAuthorId;
 	}
 
 	public UUID getAuthorId() {
