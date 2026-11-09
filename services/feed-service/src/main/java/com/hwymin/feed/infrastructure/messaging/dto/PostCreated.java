@@ -6,5 +6,6 @@ import java.time.Instant;
 import java.util.UUID;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record PostCreated(UUID postId, UUID authorId, String visibility, Instant createdAt) {
+public record PostCreated(UUID postId, UUID authorId, String content, String visibility, Instant createdAt,
+		Integer mediaCount) {
 }

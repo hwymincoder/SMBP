@@ -3,8 +3,10 @@ package com.hwymin.comment.application.usecase;
 import com.hwymin.comment.application.exception.CommentNotFoundException;
 import com.hwymin.comment.application.exception.NotCommentAuthorException;
 import com.hwymin.comment.domain.entity.Comment;
+import com.hwymin.comment.domain.event.CommentDeletedPayload;
 import com.hwymin.comment.domain.repository.CommentRepository;
 import com.hwymin.comment.domain.repository.PostCommentStatsRepository;
+import com.hwymin.messaging.outbox.OutboxRecorder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,12 +19,16 @@ import java.util.UUID;
 @Service
 public class DeleteCommentUseCase {
 
+	static final String COMMENT_DELETED = "comment.comment.deleted.v1";
+
 	private final CommentRepository comments;
 	private final PostCommentStatsRepository stats;
+	private final OutboxRecorder outbox;
 
-	public DeleteCommentUseCase(CommentRepository comments, PostCommentStatsRepository stats) {
+	public DeleteCommentUseCase(CommentRepository comments, PostCommentStatsRepository stats, OutboxRecorder outbox) {
 		this.comments = comments;
 		this.stats = stats;
+		this.outbox = outbox;
 	}
 
 	@Transactional
@@ -41,5 +47,8 @@ public class DeleteCommentUseCase {
 		if (comment.isReply()) {
 			comments.addToReplyCount(comment.getParentId(), -1);
 		}
+		outbox.record("comment", comment.getId().toString(), COMMENT_DELETED, comment.getPostId().toString(),
+				new CommentDeletedPayload(comment.getId(), comment.getPostId(), comment.getAuthorId(),
+						comment.getPostAuthorId(), comment.getParentId(), comment.getDeletedAt()));
 	}
 }

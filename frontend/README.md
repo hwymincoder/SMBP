@@ -54,5 +54,8 @@ Route khai báo trong `src/App.jsx`.
 - **Sửa bài viết:** `mediaIds` là danh sách ảnh đầy đủ sau khi sửa, theo đúng thứ tự hiển thị; bỏ ảnh nào khỏi danh sách thì ảnh đó bị gỡ khỏi bài.
 - **Tin (story):** chỉ nhận `PUBLIC` hoặc `FRIENDS`, chú thích tối đa 500 ký tự.
 - **Gửi lại OTP:** mỗi email chỉ được gửi lại sau 60 giây; trong thời gian chờ backend vẫn trả `202` nhưng không gửi mã, nên nút gửi lại phải đếm ngược.
+- **Bảng tin xếp hạng theo phiên:** `getFeed()` trả `sessionId`; luôn đi tiếp bằng `nextCursor` của chính phiên đó, muốn làm mới thì gọi lại không có cursor. Thứ tự và cách tính được mô tả trong [docs/FEED_RANKING.md](../docs/FEED_RANKING.md).
+- **Tín hiệu xem bài:** chỉ gắn `feed` cho `PostCard` ở trang Home. `useFeedSignals` tự gửi `IMPRESSION` và `DWELL`; click thì gọi `feed.track(postId, type)`. Không gửi tín hiệu cho bài ngoài bảng tin vì backend chỉ nhận bài đã được phục vụ.
+- **Phản hồi bảng tin:** ẩn, báo cáo, tạm ẩn và "Tại sao tôi thấy bài viết này?" đi qua `feedApi`. Ẩn bài của chính mình bị từ chối với `OWN_CONTENT`.
 - **Upload:** kiểm tra bằng `validateImage(file)` trước, rồi `uploadMedia(file)` để lấy `mediaId`.
 - **Lỗi:** dùng `getErrorMessage(error)`, hoặc so `getErrorCode(error)` với `code` backend trả về.

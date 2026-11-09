@@ -110,8 +110,10 @@ class FriendBackfillWorkflowTest {
 
 		postApp = startApplication(PostServiceApplication.class, "post-service", "postdb",
 				context -> ((GenericApplicationContext) context).registerBean(BackfillFaultFilter.class));
-		feedApp = startApplication(FeedServiceApplication.class, "feed-service", "feeddb", null);
 		postPort = port(postApp);
+		feedApp = startApplication(FeedServiceApplication.class, "feed-service", "feeddb", null,
+				"--clients.post-service-url=http://localhost:" + postPort, "--feed.ranking.sync-initial-delay=PT24H",
+				"--feed.ranking.train-initial-delay=PT24H");
 
 		orchestratorApp = startApplication(WorkflowOrchestratorApplication.class, "workflow-orchestrator",
 				"backfilldb",

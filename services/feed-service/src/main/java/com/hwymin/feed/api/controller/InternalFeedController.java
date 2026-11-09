@@ -7,11 +7,14 @@ import com.hwymin.feed.api.dto.Problem;
 import com.hwymin.feed.api.dto.RankInsertRequest;
 import com.hwymin.feed.application.command.RankInsertCommand;
 import com.hwymin.feed.application.usecase.BackfillFeedUseCase;
+import com.hwymin.feed.application.usecase.RankingModelQuery;
+import com.hwymin.feed.application.usecase.TrainRankingModelUseCase;
 import com.hwymin.feed.domain.ranking.RankingPolicy;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,14 +23,30 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/internal/feed")
 class InternalFeedController {
 
 	private final BackfillFeedUseCase backfill;
+	private final RankingModelQuery models;
+	private final TrainRankingModelUseCase training;
 
-	InternalFeedController(BackfillFeedUseCase backfill) {
+	InternalFeedController(BackfillFeedUseCase backfill, RankingModelQuery models, TrainRankingModelUseCase training) {
 		this.backfill = backfill;
+		this.models = models;
+		this.training = training;
+	}
+
+	@GetMapping("/ranking-model")
+	RankingModelQuery.Overview rankingModel(@RequestParam(defaultValue = "20") int history) {
+		return models.overview(Math.max(1, Math.min(history, 200)));
+	}
+
+	@PostMapping("/ranking-model/train")
+	List<TrainRankingModelUseCase.HeadResult> train() {
+		return training.train();
 	}
 
 	@PostMapping("/backfill/rank-insert")

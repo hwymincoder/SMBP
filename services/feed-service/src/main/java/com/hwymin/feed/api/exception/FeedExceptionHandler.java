@@ -1,7 +1,11 @@
 package com.hwymin.feed.api.exception;
 
 import com.hwymin.feed.api.dto.Problem;
+import com.hwymin.feed.application.exception.FeedPostNotFoundException;
 import com.hwymin.feed.application.exception.InvalidCursorException;
+import com.hwymin.feed.application.exception.NotServedException;
+import com.hwymin.feed.application.exception.OwnContentFeedbackException;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -15,6 +19,21 @@ class FeedExceptionHandler {
 	@ExceptionHandler(InvalidCursorException.class)
 	ResponseEntity<Problem> invalidCursor(InvalidCursorException ex) {
 		return ResponseEntity.badRequest().body(new Problem("INVALID_CURSOR", ex.getMessage()));
+	}
+
+	@ExceptionHandler(FeedPostNotFoundException.class)
+	ResponseEntity<Problem> postNotFound(FeedPostNotFoundException ex) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new Problem("POST_NOT_FOUND", ex.getMessage()));
+	}
+
+	@ExceptionHandler(NotServedException.class)
+	ResponseEntity<Problem> notServed(NotServedException ex) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new Problem("NOT_SERVED", ex.getMessage()));
+	}
+
+	@ExceptionHandler(OwnContentFeedbackException.class)
+	ResponseEntity<Problem> ownContent(OwnContentFeedbackException ex) {
+		return ResponseEntity.badRequest().body(new Problem("OWN_CONTENT", ex.getMessage()));
 	}
 
 	@ExceptionHandler(ResponseStatusException.class)

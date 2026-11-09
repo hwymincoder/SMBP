@@ -56,8 +56,8 @@ class RankingPolicyTest {
 	}
 
 	@Test
-	void freshPostOutranksAMuchOlderOneWithTheSameScore() {
-		assertThat(RankingPolicy.rankKey(now, 0.2)).isGreaterThan(RankingPolicy.rankKey(now.minus(Duration.ofDays(5)), 0.2));
+	void olderPostsDecayTowardZero() {
+		assertThat(RankingPolicy.recency(Duration.ofDays(5))).isLessThan(RankingPolicy.recency(Duration.ZERO));
 	}
 
 	@Test

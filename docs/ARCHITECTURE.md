@@ -21,7 +21,7 @@ The rule that runs through everything: **libraries know nothing about services**
 | Spring Boot | **4.0.6** | Both layers (library and infra) |
 | Spring Framework | 7.0.7 | Managed by Spring Boot 4.0.6 |
 | PostgreSQL | 16-alpine | Via Docker |
-| Redis | 7-alpine | OTPs in user-service, first-page feed cache in feed-service |
+| Redis | 7-alpine | OTPs in user-service, ranked feed sessions in feed-service |
 | MinIO | Chainguard build, pinned by digest | Avatars, post images, story images |
 | Kafka | 4.1.2 (KRaft, 1 broker) | Events for the saga. Matches the kafka-clients version Spring Boot 4.0.6 manages |
 | Camunda 8 (Zeebe + Operate) | 8.9.21 | Workflow orchestration. Dev only: H2 storage, no Elasticsearch |
@@ -56,7 +56,7 @@ SMBP/
 │   ├── user-service/              #   auth (JWT RS256 + JWKS, refresh rotation), OTP, profile, avatar, search (:8001)
 │   ├── post-service/              #   posts, media upload (MinIO), stories; post + outbox_event in one transaction (:8002)
 │   ├── friend-service/            #   requests, friendships, blocks; outbox producer (:8003)
-│   ├── feed-service/              #   inbox guard + fan-out into its own DB, system feed, backfill steps, hydration (:8004)
+│   ├── feed-service/              #   inbox guard + fan-out, ranking signals, ranked feed sessions, backfill steps, hydration (:8004)
 │   ├── comment-service/           #   comments, one-level replies, mentions, images; outbox producer (:8005)
 │   ├── notification-service/      #   stores, groups and pushes notifications (SSE); sends OTP emails (:8006)
 │   ├── interaction-service/       #   reactions on posts and comments, batch counts, who reacted (:8007)
@@ -101,7 +101,7 @@ Three foundational services, each a Spring Boot app packaged with `spring-boot-m
 
 `messaging-e2e` has the tests for those slices (`t1`..`t4` for outbox/inbox, `t5`..`t10` for the workflow, on a real `camunda/camunda` container built from `docker/compose.workflow.yml`). It is a separate test-only module because the end-to-end test needs both services in one JVM, which neither service can do without depending on the other. The services publish a plain jar (the main artifact, used by that module) and a runnable `*-exec.jar`. **`./mvnw clean verify` at the root now needs a running Docker daemon** (Testcontainers); exclude the module with `-pl '!services/messaging-e2e'` when Docker is not available.
 
-`workflow-orchestrator` is the reference slice for a **saga on Camunda 8 (Zeebe)**: a `friendship.created` event starts a `friend-backfill` process that fetches candidate posts of both users, collects reaction, comment and mutual-friend signals in parallel, ranks and inserts the posts into both feeds in one call, and confirms; if the confirm step finds the pair blocked, the compensation deletes exactly what the workflow inserted. The formula lives in `RankingPolicy` (feed-service, see [FRIEND_BACKFILL_RANKING.md](FRIEND_BACKFILL_RANKING.md)). Rules the code follows:
+`workflow-orchestrator` is the reference slice for a **saga on Camunda 8 (Zeebe)**: a `friendship.created` event starts a `friend-backfill` process that fetches candidate posts of both users, collects reaction, comment and mutual-friend signals in parallel, ranks and inserts the posts into both feeds in one call, and confirms; if the confirm step finds the pair blocked, the compensation deletes exactly what the workflow inserted. The formula lives in `RankingPolicy` (feed-service, see [FRIEND_BACKFILL_RANKING.md](FRIEND_BACKFILL_RANKING.md)); reading the feed is ranked separately at request time, see [FEED_RANKING.md](FEED_RANKING.md). Rules the code follows:
 
 - **Zeebe holds all saga state.** No saga classes, no `saga_*` tables, no recovery job in the services: the orchestrator only starts instances (`InboxGuard` first) and serves jobs. Its own database has just `consumed_event`.
 - **One retry layer: Zeebe job retries.** The HTTP client has automatic retries switched off explicitly (Apache HttpClient retries by default, even on `503` + `Retry-After`, which would multiply every job attempt invisibly). Test `t9` checks the request count equals the job attempts.
@@ -131,7 +131,7 @@ com/hwymin/<service>/
 │   ├── event/           # contracts THIS service issues and owns (post-service: PostCreatedPayload)
 │   └── failure/, port/  # only where needed (orchestrator: the three failure types; ports listed below)
 ├── infrastructure/
-│   ├── persistence/     # implementations of domain ports (feed-service: FeedBackfillJdbcRepository)
+│   ├── persistence/     # implementations of domain ports (feed-service: FeedEntryJdbcStore, CandidateJdbcStore)
 │   ├── messaging/       # Kafka listeners; dto/ = JSON shapes of OTHER services' events that we only read
 │   ├── client/          # outbound HTTP
 │   └── workflow/        # Zeebe: starter, JobFailureHandler, worker/
@@ -146,7 +146,7 @@ com/hwymin/<service>/
 
 | Service | Ports | Implemented by |
 |---|---|---|
-| feed-service | `FeedEntryStore`, `BackfillJobStore`, `SystemFeedStore` (in `domain/repository`); `PostCatalog`, `ProfileDirectory`, `EngagementReader`, `FeedCache` | `infrastructure/persistence` (`INSERT ... ON CONFLICT DO NOTHING`, delete only rows carrying the workflow's own key), `client/`, `cache/` |
+| feed-service | `FeedEntryStore`, `BackfillJobStore`, `RankingSignalStore`, `CandidateStore`, `ImpressionStore`, `FeedbackStore`, `RankingModelStore` (in `domain/repository`); `PostCatalog`, `ProfileDirectory`, `EngagementReader`, `FeedSessionStore` | `infrastructure/persistence` (`INSERT ... ON CONFLICT DO NOTHING`, delete only rows carrying the workflow's own key), `client/`, `cache/` (Redis session snapshot) |
 | post-service | `MediaStorage`, `RelationshipPort` | `infrastructure/storage/MinioMediaStorage`, `client/FriendServiceClient` |
 | user-service | `AvatarStorage` | `infrastructure/storage` |
 | comment-service | `PostLookup` | `infrastructure/client` |
@@ -275,7 +275,7 @@ Spring Boot 4 also broke things that compile cleanly and only fail at runtime (o
 | Rotate `ENCRYPT_KEY` | The old `encrypt.key` was committed to git and must be treated as leaked. Rotate it and re-encrypt every `{cipher}` value in the private config repo (both outside this repo). |
 | Libraries are almost untested | `hwymin-core` has one test, `DisableDatabaseAutoConfigTest`, which guards the `excludeName` list of `@DisableDatabaseAutoConfig` against Spring Boot renaming or moving those classes. Everything else in `hwymin-common` / `hwymin-core` has no tests yet, so `verify` otherwise proves only compile and packaging. `jasypt-spring-boot` 3.0.5 is kept but its encryption path was not exercised on Boot 4. |
 | Workflow and messaging stacks are DEV configuration | Zeebe runs one node with `partitionCount=1` / `replicationFactor=1` (**production must be 3**), storage is H2 instead of Elasticsearch/OpenSearch/PostgreSQL, and the Camunda API is open (`unprotectedApi`, demo user) behind `127.0.0.1` only. Kafka is a single broker with every replication factor 1. |
-| Static scores | `feed_entry.score` is computed once at insert time. The system feed is recomputed every minute; the friends feed is not. |
+| Ranking model is small | The feed ranks at read time with four logistic heads retrained every 15 minutes from `feed_impression`. Until enough labelled impressions exist (5 positives, 20 negatives per head) the hand-set priors in `ModelPriors` are used. Signals come only from events retained in Kafka plus the `post_stats` sync job, so affinity history older than the Kafka retention is lost. |
 
 ## 9. Common Commands
 

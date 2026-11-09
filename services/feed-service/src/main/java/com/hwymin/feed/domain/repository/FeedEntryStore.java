@@ -9,9 +9,6 @@ import java.util.UUID;
 
 public interface FeedEntryStore {
 
-	record Entry(UUID postId, UUID authorId, String sourceType, Instant postCreatedAt, double rankKey) {
-	}
-
 	void insertRealtime(UUID userId, UUID postId, UUID authorId, String sourceType, Instant postCreatedAt);
 
 	void insertRealtime(Collection<UUID> userIds, UUID postId, UUID authorId, Instant postCreatedAt);
@@ -25,6 +22,4 @@ public interface FeedEntryStore {
 	void deleteBetween(UUID a, UUID b);
 
 	int deleteByJob(UUID jobId);
-
-	List<Entry> page(UUID userId, Double beforeRank, UUID beforePost, int limit);
 }

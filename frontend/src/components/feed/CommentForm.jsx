@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Image as ImageIcon, SendHorizontal } from 'lucide-react'
 import * as mediaApi from '@/api/mediaApi'
 import UserAvatar from '@/components/common/UserAvatar'
@@ -23,11 +23,20 @@ function CommentForm({ placeholder, autoFocus, initialText = '', initialMentions
   const [error, setError] = useState(null)
   const input = useRef(null)
   const fileInput = useRef(null)
+  const pendingCaret = useRef(null)
   const picker = useImagePicker({ max: MAX_COMMENT_IMAGES, tooManyMessage: `Mỗi bình luận có tối đa ${MAX_COMMENT_IMAGES} ảnh.` })
   const suggestions = useMentionSuggestions(range?.query ?? null)
   const suggesting = range !== null && suggestions.length > 0
   const active = Math.min(highlighted, suggestions.length - 1)
   const canSubmit = !saving && (content.trim() || picker.images.length > 0 || allowEmpty)
+
+  useLayoutEffect(() => {
+    if (pendingCaret.current !== null && input.current) {
+      input.current.focus()
+      input.current.setSelectionRange(pendingCaret.current, pendingCaret.current)
+      pendingCaret.current = null
+    }
+  }, [content])
 
   const syncRange = (text, caret) => {
     const next = mentionQueryAt(text, caret)
@@ -47,10 +56,7 @@ function CommentForm({ placeholder, autoFocus, initialText = '', initialMentions
     setContent(next.text)
     setMentions([...mentions, { id: person.id, name: person.displayName }])
     setRange(null)
-    requestAnimationFrame(() => {
-      input.current?.focus()
-      input.current?.setSelectionRange(next.caret, next.caret)
-    })
+    pendingCaret.current = next.caret
   }
 
   const keyDown = (event) => {

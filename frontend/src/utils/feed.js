@@ -7,5 +7,8 @@ export function normalizeFeedItem(item) {
     reactions: item.reactions ?? EMPTY_REACTIONS,
     commentCount: item.commentCount ?? 0,
     source: item.source ?? null,
+    reasons: item.reasons ?? [],
+    socialContext: item.socialContext ?? null,
+    seenBefore: item.seenBefore ?? false,
   }
 }

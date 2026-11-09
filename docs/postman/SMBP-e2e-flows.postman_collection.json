@@ -665,7 +665,180 @@
               }
             ],
             "url": "{{gateway}}/api/v1/feed?limit=20"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('ranked page with session', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.sessionId).to.be.a('string');",
+                  "  pm.collectionVariables.set('feedSessionId', body.sessionId);",
+                  "  if (body.items.length) {",
+                  "    pm.collectionVariables.set('feedPostId', body.items[0].postId);",
+                  "    pm.collectionVariables.set('feedAuthorId', body.items[0].author.id);",
+                  "    pm.expect(body.items[0].reasons).to.be.an('array');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send view signals",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenB}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/v1/feed/signals",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": \"{{feedSessionId}}\",\n  \"events\": [\n    {\n      \"postId\": \"{{feedPostId}}\",\n      \"type\": \"IMPRESSION\"\n    },\n    {\n      \"postId\": \"{{feedPostId}}\",\n      \"type\": \"DWELL\",\n      \"dwellMs\": 6000\n    }\n  ]\n}"
+            },
+            "description": "Impressions, dwell time and clicks for posts served in this session."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Why am I seeing this post",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenB}}"
+              }
+            ],
+            "url": "{{gateway}}/api/v1/feed/posts/{{feedPostId}}/explanation"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hide post",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenB}}"
+              }
+            ],
+            "url": "{{gateway}}/api/v1/feed/posts/{{feedPostId}}/hide"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Undo hide",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenB}}"
+              }
+            ],
+            "url": "{{gateway}}/api/v1/feed/posts/{{feedPostId}}/hide"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Snooze author 30 days",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenB}}"
+              }
+            ],
+            "url": "{{gateway}}/api/v1/feed/authors/{{feedAuthorId}}/snooze"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Undo snooze",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenB}}"
+              }
+            ],
+            "url": "{{gateway}}/api/v1/feed/authors/{{feedAuthorId}}/snooze"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -946,6 +1119,18 @@
     },
     {
       "key": "otp",
+      "value": ""
+    },
+    {
+      "key": "feedSessionId",
+      "value": ""
+    },
+    {
+      "key": "feedPostId",
+      "value": ""
+    },
+    {
+      "key": "feedAuthorId",
       "value": ""
     }
   ]

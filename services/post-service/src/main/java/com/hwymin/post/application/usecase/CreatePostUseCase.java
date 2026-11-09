@@ -37,7 +37,7 @@ public class CreatePostUseCase {
 		attacher.attach(post.getId(), authorId, images);
 		outbox.record("post", post.getId().toString(), POST_CREATED, authorId.toString(),
 				new PostCreatedPayload(post.getId(), authorId, post.getContent(), post.getVisibility().name(),
-						post.getCreatedAt()));
+						post.getCreatedAt(), images.size()));
 		return assembler.details(post);
 	}
 }

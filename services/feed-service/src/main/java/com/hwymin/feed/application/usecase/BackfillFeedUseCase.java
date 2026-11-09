@@ -1,7 +1,6 @@
 package com.hwymin.feed.application.usecase;
 
 import com.hwymin.feed.application.command.RankInsertCommand;
-import com.hwymin.feed.domain.port.FeedCache;
 import com.hwymin.feed.domain.ranking.RankingPolicy;
 import com.hwymin.feed.domain.repository.BackfillJobStore;
 import com.hwymin.feed.domain.repository.FeedEntryStore;
@@ -27,12 +26,10 @@ public class BackfillFeedUseCase {
 
 	private final BackfillJobStore jobs;
 	private final FeedEntryStore feedEntries;
-	private final FeedCache cache;
 
-	public BackfillFeedUseCase(BackfillJobStore jobs, FeedEntryStore feedEntries, FeedCache cache) {
+	public BackfillFeedUseCase(BackfillJobStore jobs, FeedEntryStore feedEntries) {
 		this.jobs = jobs;
 		this.feedEntries = feedEntries;
-		this.cache = cache;
 	}
 
 	@Transactional
@@ -50,7 +47,6 @@ public class BackfillFeedUseCase {
 			inserted += written;
 			skipped += selected.size() - written;
 		}
-		cache.evict(List.of(command.userAId(), command.userBId()));
 		return new InsertResult(inserted, skipped);
 	}
 

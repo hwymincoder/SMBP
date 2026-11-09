@@ -329,6 +329,10 @@ class CommentApiIntegrationTest {
 				.isEqualTo(204);
 		assertThat(call("DELETE", "/api/v1/comments/" + lonelyId, token(alice), null).status).isEqualTo(204);
 		assertThat(count(postId)).as("decremented once per comment").isEqualTo(1);
+		assertThat(jdbc.queryForObject("""
+				SELECT count(*) FROM outbox_event WHERE aggregate_id = ? AND event_type = 'comment.comment.deleted.v1'
+				AND partition_key = ?""", Integer.class, rootId, postId.toString()))
+				.as("one deleted event per comment, none for the idempotent retry").isEqualTo(1);
 
 		// Gốc đã xoá nhưng còn reply: hiện dạng placeholder, không lộ nội dung/tác giả. Gốc không có reply: ẩn hẳn.
 		List<JsonNode> roots = rootsOf(postId);

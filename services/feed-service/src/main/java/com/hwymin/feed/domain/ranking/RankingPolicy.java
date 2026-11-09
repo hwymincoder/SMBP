@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
 public final class RankingPolicy {
 
@@ -11,12 +12,11 @@ public final class RankingPolicy {
 	static final double MIN_SCORE = 0.05;
 	static final int MIN_POSTS = 3;
 	private static final double HALF_LIFE_HOURS = 72;
-	private static final double BOOST_SECONDS = 72 * 3600;
 
-	public record Candidate(java.util.UUID postId, Instant createdAt, long reactions, long comments) {
+	public record Candidate(UUID postId, Instant createdAt, long reactions, long comments) {
 	}
 
-	public record Ranked(java.util.UUID postId, Instant createdAt, double score, double rankKey) {
+	public record Ranked(UUID postId, Instant createdAt, double score) {
 	}
 
 	private RankingPolicy() {
@@ -45,15 +45,11 @@ public final class RankingPolicy {
 		return 5 + (int) Math.round(15 * affinity);
 	}
 
-	public static double rankKey(Instant createdAt, double score) {
-		return createdAt.getEpochSecond() + score * BOOST_SECONDS;
-	}
-
 	public static List<Ranked> select(List<Candidate> candidates, double affinity, Instant rankedAt) {
 		List<Ranked> ranked = candidates.stream().map(c -> {
 			double score = score(affinity, engagement(c.reactions(), c.comments()),
 					recency(Duration.between(c.createdAt(), rankedAt)));
-			return new Ranked(c.postId(), c.createdAt(), score, rankKey(c.createdAt(), score));
+			return new Ranked(c.postId(), c.createdAt(), score);
 		}).sorted(Comparator.comparingDouble(Ranked::score).reversed()).toList();
 		int limit = postLimit(affinity);
 		long aboveFloor = ranked.stream().filter(r -> r.score() >= MIN_SCORE).count();

@@ -46,9 +46,10 @@ public class UpdatePostUseCase {
 			postMedia.flush();
 			attacher.attach(postId, userId, mediaIds);
 		}
+		PostDetails details = assembler.details(post);
 		outbox.record("post", postId.toString(), POST_UPDATED, post.getAuthorId().toString(),
 				new PostUpdatedPayload(postId, post.getAuthorId(), post.getVisibility().name(), post.getCreatedAt(),
-						post.getUpdatedAt()));
-		return assembler.details(post);
+						post.getUpdatedAt(), post.getContent(), details.media().size()));
+		return details;
 	}
 }

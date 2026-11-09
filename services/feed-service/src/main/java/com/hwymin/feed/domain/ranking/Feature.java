@@ -1,0 +1,27 @@
+package com.hwymin.feed.domain.ranking;
+
+public enum Feature {
+	AFFINITY,
+	RECIPROCITY,
+	FRIEND,
+	MUTUAL_FRIENDS,
+	SELF,
+	RECENCY,
+	REACTIONS,
+	COMMENTS,
+	VELOCITY,
+	FRIENDS_ENGAGED,
+	HAS_MEDIA,
+	CONTENT_LENGTH,
+	FORMAT_AFFINITY,
+	NEGATIVE,
+	FATIGUE,
+	HIDE_RATE,
+	SEEN,
+	BUMPED,
+	BAIT,
+	BACKFILL_PRIOR,
+	SUGGESTED;
+
+	public static final int COUNT = values().length;
+}
