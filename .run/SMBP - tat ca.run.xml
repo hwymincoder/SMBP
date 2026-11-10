@@ -1,0 +1,15 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="SMBP - tất cả" type="CompoundRunConfigurationType">
+    <toRun name="eureka-server" type="Application" />
+    <toRun name="api-gateway" type="Application" />
+    <toRun name="user-service" type="Application" />
+    <toRun name="post-service" type="Application" />
+    <toRun name="friend-service" type="Application" />
+    <toRun name="feed-service" type="Application" />
+    <toRun name="comment-service" type="Application" />
+    <toRun name="notification-service" type="Application" />
+    <toRun name="interaction-service" type="Application" />
+    <toRun name="workflow-orchestrator" type="Application" />
+    <method v="2" />
+  </configuration>
+</component>

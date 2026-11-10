@@ -24,7 +24,6 @@ class EventCodecTest {
 
 		String json = codec.toJson(envelope);
 
-		// payload là object lồng nhau, không phải chuỗi đã escape; thời gian là chuỗi ISO, không phải số.
 		assertThat(json).contains("\"payload\":{\"name\":\"a\",\"size\":3}").contains("\"occurredAt\":\"2026-01-02T03:04:05Z\"");
 		EventEnvelope back = codec.fromJson(json);
 		assertThat(back).isEqualTo(envelope);

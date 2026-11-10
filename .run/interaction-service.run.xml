@@ -1,0 +1,12 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="interaction-service" type="Application" factoryName="Application">
+    <envs>
+      <env name="EUREKA_INSTANCE_HOSTNAME" value="localhost" />
+    </envs>
+    <option name="MAIN_CLASS_NAME" value="com.hwymin.interaction.InteractionServiceApplication" />
+    <module name="interaction-service" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

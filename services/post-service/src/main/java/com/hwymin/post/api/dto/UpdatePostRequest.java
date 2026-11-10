@@ -1,0 +1,7 @@
+package com.hwymin.post.api.dto;
+
+import java.util.List;
+import java.util.UUID;
+
+public record UpdatePostRequest(String content, String visibility, List<UUID> mediaIds) {
+}

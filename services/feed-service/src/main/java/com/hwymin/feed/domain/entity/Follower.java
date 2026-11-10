@@ -8,7 +8,6 @@ import jakarta.persistence.Table;
 
 import java.util.UUID;
 
-/** Dữ liệu của CHÍNH feeddb ("u2 theo dõi u1"), không phải bản sao đọc từ service khác. Ở đây chỉ đọc. */
 @Entity
 @Table(name = "follower")
 @IdClass(FollowerId.class)

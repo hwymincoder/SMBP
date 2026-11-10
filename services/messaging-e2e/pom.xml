@@ -8,7 +8,7 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
         <version>4.0.6</version>
-        <relativePath/> <!-- lookup parent from repository -->
+        <relativePath/>
     </parent>
 
     <groupId>com.hwymin</groupId>
@@ -25,15 +25,12 @@
     <properties>
         <java.version>21</java.version>
 
-        <!-- Cùng lý do với workflow-orchestrator: classpath test có Camunda client 8.9.21, cần httpclient5 / httpcore5 /
-             netty mới hơn bản Boot 4.0.6 BOM ép (5.5.2 / 5.3.6 / 4.2.12). -->
         <httpclient5.version>5.6.4</httpclient5.version>
         <httpcore5.version>5.4.3</httpcore5.version>
         <netty.version>4.2.18.Final</netty.version>
     </properties>
 
     <dependencies>
-        <!-- Jar thường của hai service (jar chạy được có classifier exec nên không lẫn vào đây). -->
         <dependency>
             <groupId>com.hwymin</groupId>
             <artifactId>post-service</artifactId>
@@ -59,7 +56,6 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- Testcontainers 2.x: module đặt tên testcontainers-<module>; version do Spring Boot 4.0.6 quản lý (2.0.5). -->
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-junit-jupiter</artifactId>
@@ -88,7 +84,6 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
                 <configuration>
-                    <!-- Module chỉ có test, không có gì để đóng gói. -->
                     <skipIfEmpty>true</skipIfEmpty>
                 </configuration>
             </plugin>

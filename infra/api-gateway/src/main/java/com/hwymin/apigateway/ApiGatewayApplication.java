@@ -4,15 +4,18 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.timelimiter.TimeLimiterConfig;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-
 import org.springframework.cloud.circuitbreaker.resilience4j.ReactiveResilience4JCircuitBreakerFactory;
 import org.springframework.cloud.circuitbreaker.resilience4j.Resilience4JConfigBuilder;
 import org.springframework.cloud.client.circuitbreaker.Customizer;
 import org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;
 import org.springframework.cloud.gateway.filter.ratelimit.RedisRateLimiter;
 import org.springframework.cloud.gateway.route.RouteLocator;
+import org.springframework.cloud.gateway.route.builder.GatewayFilterSpec;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
+import org.springframework.cloud.gateway.route.builder.UriSpec;
+import org.springframework.cloud.gateway.support.RouteMetadataUtils;
 import org.springframework.context.annotation.Bean;
+import org.springframework.util.unit.DataSize;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
@@ -20,70 +23,76 @@ import java.time.Duration;
 @SpringBootApplication
 public class ApiGatewayApplication {
 
+	private static final DataSize JSON_LIMIT = DataSize.ofMegabytes(1);
+	private static final DataSize UPLOAD_LIMIT = DataSize.ofMegabytes(11);
+	private static final String UPLOAD_BREAKER = "upload-cb";
+	private static final int UPLOAD_TIMEOUT_MS = 30_000;
+	private static final int NO_TIMEOUT = -1;
+
 	public static void main(String[] args) {
 		SpringApplication.run(ApiGatewayApplication.class, args);
 	}
 
-	/**
-	 * Một route cho mỗi service, qua Eureka (uri "lb://<spring.application.name>", KHÔNG phải host:port cứng).
-	 * Quy ước path: số nhiều của tên service, ví dụ post-service -> /posts/**. Không strip/rewrite path: request
-	 * chuyển nguyên vẹn xuống service, nên path của route ở đây phải khớp @RequestMapping gốc của controller
-	 * (post-service: PostController đã map sẵn "/posts"; friend-service: FriendController đổi thành "/friends" cho
-	 * khớp, xem comment ở đó).
-	 * <p>
-	 * user-service, comment-service, notification-service, interaction-service CHƯA có controller nào (khung rỗng,
-	 * xem docs/ARCHITECTURE.md mục 8) nên route của chúng hiện chỉ chuyển request tới rồi service trả 404 - route
-	 * có sẵn, không phải chờ thêm việc gateway khi các service đó có nghiệp vụ thật.
-	 * <p>
-	 * workflow-orchestrator không có API cho client (chỉ có /internal/... của service khác gọi nó và job worker) nên
-	 * KHÔNG có route ở đây - route qua gateway chỉ dành cho API hướng client.
-	 */
 	@Bean
 	public RouteLocator routeConfig(RouteLocatorBuilder builder) {
 		return builder.routes()
-				.route("user-service", r -> r.path("/users/**")
-						.filters(f -> f.circuitBreaker(c -> c.setName("user-service-cb").setFallbackUri("forward:/fallback")))
+				.route("auth", r -> r.path("/api/v1/auth/**")
+						.filters(f -> guarded(f, "user-service-cb", JSON_LIMIT, "forward:/fallback"))
 						.uri("lb://user-service"))
-				.route("post-service", r -> r.path("/posts/**")
-						.filters(f -> f.circuitBreaker(c -> c.setName("post-service-cb").setFallbackUri("forward:/fallback")))
-						.uri("lb://post-service"))
-				.route("friend-service", r -> r.path("/friends/**")
-						.filters(f -> f.circuitBreaker(c -> c.setName("friend-service-cb").setFallbackUri("forward:/fallback")))
-						.uri("lb://friend-service"))
-				.route("feed-service", r -> r.path("/feeds/**")
-						.filters(f -> f.circuitBreaker(c -> c.setName("feed-service-cb").setFallbackUri("forward:/fallback")))
-						.uri("lb://feed-service"))
-				.route("comment-service", r -> r.path("/comments/**")
-						.filters(f -> f.circuitBreaker(c -> c.setName("comment-service-cb").setFallbackUri("forward:/fallback")))
+				.route("avatar", r -> r.path("/api/v1/users/me/avatar")
+						.filters(f -> guarded(f, UPLOAD_BREAKER, UPLOAD_LIMIT, "forward:/fallback")
+								.metadata(RouteMetadataUtils.RESPONSE_TIMEOUT_ATTR, UPLOAD_TIMEOUT_MS))
+						.uri("lb://user-service"))
+				.route("user-service", r -> r.path("/api/v1/users/**")
+						.filters(f -> guarded(f, "user-service-cb", JSON_LIMIT, "forward:/fallback"))
+						.uri("lb://user-service"))
+				.route("comment-service", r -> r.path("/api/v1/comments/**", "/api/v1/posts/*/comments",
+						"/api/v1/posts/*/comments/**")
+						.filters(f -> guarded(f, "comment-service-cb", JSON_LIMIT, "forward:/fallback"))
 						.uri("lb://comment-service"))
-				.route("notification-service", r -> r.path("/notifications/**")
-						.filters(f -> f.circuitBreaker(c -> c.setName("notification-service-cb").setFallbackUri("forward:/fallback")))
+				.route("media", r -> r.path("/api/v1/media/**")
+						.filters(f -> guarded(f, UPLOAD_BREAKER, UPLOAD_LIMIT, "forward:/fallback")
+								.metadata(RouteMetadataUtils.RESPONSE_TIMEOUT_ATTR, UPLOAD_TIMEOUT_MS))
+						.uri("lb://post-service"))
+				.route("post-service", r -> r.path("/api/v1/posts/**", "/api/v1/stories/**")
+						.filters(f -> guarded(f, "post-service-cb", JSON_LIMIT, "forward:/fallback"))
+						.uri("lb://post-service"))
+				.route("friend-service", r -> r.path("/api/v1/friends/**", "/api/v1/blocks/**")
+						.filters(f -> guarded(f, "friend-service-cb", JSON_LIMIT, "forward:/fallback"))
+						.uri("lb://friend-service"))
+				.route("feed-service", r -> r.path("/api/v1/feed/**")
+						.filters(f -> guarded(f, "feed-service-cb", JSON_LIMIT, "forward:/fallback/feed"))
+						.uri("lb://feed-service"))
+				.route("feed-fallback", r -> r.path("/fallback/feed")
+						.filters(f -> f.setPath("/api/v1/posts/feed")
+								.circuitBreaker(c -> c.setName("post-service-cb").setFallbackUri("forward:/fallback")))
+						.uri("lb://post-service"))
+				.route("notification-stream", r -> r.path("/api/v1/notifications/stream")
+						.metadata(RouteMetadataUtils.RESPONSE_TIMEOUT_ATTR, NO_TIMEOUT)
 						.uri("lb://notification-service"))
-				.route("interaction-service", r -> r.path("/interactions/**")
-						.filters(f -> f.circuitBreaker(c -> c.setName("interaction-service-cb").setFallbackUri("forward:/fallback")))
+				.route("notification-service", r -> r.path("/api/v1/notifications/**")
+						.filters(f -> guarded(f, "notification-service-cb", JSON_LIMIT, "forward:/fallback"))
+						.uri("lb://notification-service"))
+				.route("interaction-service", r -> r.path("/api/v1/reactions/**")
+						.filters(f -> guarded(f, "interaction-service-cb", JSON_LIMIT, "forward:/fallback"))
 						.uri("lb://interaction-service"))
 				.build();
 	}
 
-
-	//Aspect order resilience4j pattern: 
-	// Bulkhead(
-	// 	TimeLimiter(
-	// 	   RateLimiter(
-	// 		  CircuitBreaker(
-	// 			  Retry(
-	// 				  business logic
-	// 			  )
-	// 		  )
-	// 	   )
-	// 	)
-	//  )
+	private static UriSpec guarded(GatewayFilterSpec filter, String breaker, DataSize limit, String fallback) {
+		return filter.setRequestSize(limit).circuitBreaker(c -> c.setName(breaker).setFallbackUri(fallback));
+	}
 
 	@Bean
 	public Customizer<ReactiveResilience4JCircuitBreakerFactory> defaultCustomizer() {
-		return factory -> factory.configureDefault(id -> new Resilience4JConfigBuilder(id)
-				.circuitBreakerConfig(CircuitBreakerConfig.ofDefaults())
-				.timeLimiterConfig(TimeLimiterConfig.custom().timeoutDuration(Duration.ofSeconds(4)).build()).build());
+		return factory -> {
+			factory.configureDefault(id -> new Resilience4JConfigBuilder(id)
+					.circuitBreakerConfig(CircuitBreakerConfig.ofDefaults())
+					.timeLimiterConfig(TimeLimiterConfig.custom().timeoutDuration(Duration.ofSeconds(6)).build()).build());
+			factory.configure(b -> b.circuitBreakerConfig(CircuitBreakerConfig.ofDefaults())
+					.timeLimiterConfig(TimeLimiterConfig.custom().timeoutDuration(Duration.ofSeconds(35)).build()).build(),
+					UPLOAD_BREAKER);
+		};
 	}
 
 	@Bean

@@ -1,29 +1,5 @@
 name: smbp-backend
 
-# Nhóm INFRA: postgres + config-server + eureka-server + redis + api-gateway
-#   docker compose -f docker/compose.infra.yml up -d --build
-#
-# Thứ tự khởi động do depends_on + healthcheck quyết định:
-#   config-server (healthy) -> eureka-server (healthy) -> api-gateway
-#
-# Lưu ý: jar phải được build sẵn trước khi build image:
-#   ./mvnw -f infra/config-server/pom.xml  clean package -DskipTests
-#   ./mvnw -f infra/eureka-server/pom.xml  clean package -DskipTests
-#   ./mvnw -f infra/api-gateway/pom.xml    clean package -DskipTests
-#
-# Cả 3 file compose (infra / messaging / workflow) dùng CHUNG project name (smbp-backend) và CHUNG
-# network smbp-net, nên container ở nhóm này gọi được nhóm kia bằng tên service. Xem docker/README.md.
-#
-# Mọi cổng chỉ bind vào 127.0.0.1: postgres đang dùng mật khẩu mặc định, không được nghe trên LAN.
-#
-# MỌI lệnh docker compose trên file này (config, up, down, ps, logs...) đều cần docker/.env có ENCRYPT_KEY.
-#
-# Restart policy:
-#   - config-server, eureka-server, api-gateway: "on-failure:3". Lỗi cấu hình (như EncryptKeyGuard từ chối khoá) là lỗi
-#     vĩnh viễn: restart vô hạn chỉ sinh ra hàng chục stack trace giống hệt nhau trong log. Dừng sau 3 lần thì container
-#     ở trạng thái Exited, `docker ps -a` thấy ngay.
-#   - postgres, redis: unless-stopped, vì chúng giữ dữ liệu và nên tự lên lại sau khi khởi động lại máy.
-
 services:
   postgres:
     image: postgres:16-alpine
@@ -41,7 +17,6 @@ services:
 
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      # Tạo postdb và feeddb (mỗi service một database) ở lần khởi tạo đầu tiên của volume. Xem ghi chú trong file.
       - ./initdb:/docker-entrypoint-initdb.d:ro
 
     healthcheck:
@@ -64,15 +39,8 @@ services:
 
     environment:
       SERVER_PORT: 8071
-      # Repo config là private -> bắt buộc set GIT_USERNAME/GIT_TOKEN trong docker/.env
       GIT_USERNAME: "${GIT_USERNAME:-}"
       GIT_TOKEN: "${GIT_TOKEN:-}"
-      # Khoá mã hoá/giải mã {cipher}. BẮT BUỘC: thiếu hoặc rỗng thì compose từ chối chạy (kể cả `config`, `down`).
-      # Vì sao bắt buộc: Spring Boot KHÔNG báo lỗi khi ${ENCRYPT_KEY} thiếu biến, nó giữ nguyên chuỗi đó và config-server
-      # chạy với chính chuỗi "${ENCRYPT_KEY}" làm khoá. Đã chứng minh: ciphertext do instance ấy tạo ra giải mã được
-      # bằng khoá literal đó, nên ai cũng giải mã được.
-      # Đây là lớp chặn thứ hai (báo lỗi sớm, rõ). Lớp chính là EncryptKeyGuard trong config-server: từ chối khoá
-      # thiếu / rỗng / placeholder / ngắn hơn 32 ký tự, kể cả khi chạy không qua Docker.
       ENCRYPT_KEY: "${ENCRYPT_KEY:?chua dat ENCRYPT_KEY - xem docker/README.md}"
 
     healthcheck:
@@ -99,7 +67,6 @@ services:
 
     environment:
       SERVER_PORT: 8070
-      # Trong network của compose, "localhost" không còn trỏ tới config-server
       SPRING_CONFIG_IMPORT: "optional:configserver:http://config-server:8071/"
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka-server:8070/eureka/"
 
@@ -123,6 +90,31 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  minio:
+    image: ${MINIO_IMAGE:-cgr.dev/chainguard/minio@sha256:0a01100085e30fb08d2f39e39c9f5c9d83a95707f220b007d813b690cd41622d}
+    container_name: smbp_minio
+    restart: unless-stopped
+    mem_limit: 256m
+    command: ["server", "/data", "--console-address", ":9001"]
+
+    ports:
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ACCESS_KEY:-smbpminio}"
+      MINIO_ROOT_PASSWORD: "${MINIO_SECRET_KEY:-smbpminio-local}"
+
+    volumes:
+      - minio-data:/data
+
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
       retries: 10
       start_period: 5s
 
@@ -151,6 +143,7 @@ services:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: "http://eureka-server:8070/eureka/"
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
+      JWK_SET_URI: "${JWK_SET_URI:-http://host.docker.internal:8001/.well-known/jwks.json}"
 
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8072/actuator/health"]
@@ -161,8 +154,8 @@ services:
 
 volumes:
   postgres-data:
+  minio-data:
 
-# Network dùng chung cho cả 3 nhóm (tên cố định, không phụ thuộc thư mục chạy lệnh).
 networks:
   default:
     name: smbp-net

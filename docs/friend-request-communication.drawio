@@ -1,0 +1,217 @@
+<mxfile host="app.diagrams.net" agent="Claude Code" pages="2">
+  <diagram id="send" name="1. Gửi lời mời kết bạn">
+    <mxGraphModel dx="2049" dy="1126" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="send-title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=18;" value="&lt;b&gt;Send Friend Request Communication Diagram&lt;/b&gt;" vertex="1">
+          <mxGeometry height="30" width="1100" x="250" y="10" as="geometry" />
+        </mxCell>
+        <mxCell id="send-user" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=11;" value="User U&lt;br&gt;(người gửi)" vertex="1">
+          <mxGeometry height="60" width="30" x="70" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="send-gw" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="&lt;b&gt;API GATEWAY :8072&lt;/b&gt;&lt;br&gt;Spring Cloud Gateway&lt;br&gt;Routing · Circuit Breaker" vertex="1">
+          <mxGeometry height="80" width="300" x="560" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="send-infra" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#000000;verticalAlign=top;fontSize=11;" value="Cross-cutting infrastructure" vertex="1">
+          <mxGeometry height="100" width="500" x="1110" y="55" as="geometry" />
+        </mxCell>
+        <mxCell id="send-eureka" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="Eureka :8070&lt;br&gt;Service Discovery" vertex="1">
+          <mxGeometry height="55" width="150" x="1125" y="85" as="geometry" />
+        </mxCell>
+        <mxCell id="send-config" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="Config Server :8071&lt;br&gt;Configuration" vertex="1">
+          <mxGeometry height="55" width="150" x="1285" y="85" as="geometry" />
+        </mxCell>
+        <mxCell id="send-kafkaui" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="Kafka UI :8090&lt;br&gt;Topic Monitoring" vertex="1">
+          <mxGeometry height="55" width="150" x="1445" y="85" as="geometry" />
+        </mxCell>
+        <mxCell id="send-e1" edge="1" parent="1" source="send-gw" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" target="send-eureka" value="discover (lb://)">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1050" y="130" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="send-friend" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="&lt;b&gt;Friend Service :8003&lt;/b&gt;&lt;br&gt;(Friend Context)" vertex="1">
+          <mxGeometry height="70" width="230" x="595" y="280" as="geometry" />
+        </mxCell>
+        <mxCell id="send-frienddb" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#ffffff;strokeColor=#000000;fontSize=11;" value="frienddb&lt;br&gt;PostgreSQL" vertex="1">
+          <mxGeometry height="80" width="100" x="260" y="270" as="geometry" />
+        </mxCell>
+        <mxCell id="send-kafka" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="&lt;b&gt;Kafka – Message Broker :29092&lt;/b&gt;&lt;br&gt;Topic: friend.request.created.v1" vertex="1">
+          <mxGeometry height="80" width="300" x="560" y="450" as="geometry" />
+        </mxCell>
+        <mxCell id="send-noti" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="&lt;b&gt;Notification Service :8006&lt;/b&gt;&lt;br&gt;(Notification Context)" vertex="1">
+          <mxGeometry height="80" width="260" x="1100" y="450" as="geometry" />
+        </mxCell>
+        <mxCell id="send-notidb" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#ffffff;strokeColor=#000000;fontSize=11;" value="notificationdb&lt;br&gt;PostgreSQL" vertex="1">
+          <mxGeometry height="80" width="100" x="1180" y="660" as="geometry" />
+        </mxCell>
+        <mxCell id="send-userx" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=11;" value="User X&lt;br&gt;(người nhận)" vertex="1">
+          <mxGeometry height="60" width="30" x="1540" y="460" as="geometry" />
+        </mxCell>
+        <mxCell id="send-e2" edge="1" parent="1" source="send-user" style="endArrow=block;endFill=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" target="send-gw" value="1: POST /friends/requests {fromUserId: U, toUserId: X}&lt;br&gt;[201 {requestId} | 400 thiếu id hoặc U = X |&lt;br&gt;409 đã là bạn, đã có lời mời, hoặc bị chặn]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="send-e3" edge="1" parent="1" source="send-gw" style="endArrow=block;endFill=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="send-friend" value="1.1: sendFriendRequest(fromUserId, toUserId)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="send-e4" edge="1" parent="1" source="send-friend" style="endArrow=none;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" target="send-frienddb" value="1.2: JDBC&lt;br&gt;friend_request (PENDING) + outbox_event&lt;br&gt;(1 transaction)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="send-e5" edge="1" parent="1" source="send-friend" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="send-kafka" value="2: publish friend.request.created.v1&lt;br&gt;{requestId, fromUserId, toUserId, createdAt}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="send-e6" edge="1" parent="1" source="send-kafka" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" target="send-noti" value="3: consume friend.request.created.v1&lt;br&gt;[event trùng → bỏ qua]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="send-e7" edge="1" parent="1" source="send-noti" style="endArrow=none;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" target="send-notidb" value="3.1: JDBC&lt;br&gt;consumed_event (inbox) + notification (chưa đọc)&lt;br&gt;[cùng người, cùng loại trong 1 giờ → gộp]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="send-e8" edge="1" parent="1" source="send-noti" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" target="send-userx" value="4: push realtime (SSE)&lt;br&gt;&amp;quot;U đã gửi lời mời kết bạn&amp;quot;&lt;br&gt;[chỉ khi X đang online]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="accept" name="2. Chấp nhận lời mời">
+    <mxGraphModel dx="3703" dy="1126" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="accept-title" parent="1" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=18;" value="&lt;b&gt;Accept Friend Request &amp;amp; Ranked Backfill Saga Communication Diagram&lt;/b&gt;" vertex="1">
+          <mxGeometry height="30" width="1100" x="250" y="10" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-user" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontSize=11;" value="User X&lt;br&gt;(người nhận lời mời)" vertex="1">
+          <mxGeometry height="60" width="30" x="70" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-gw" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="&lt;b&gt;API GATEWAY :8072&lt;/b&gt;&lt;br&gt;Spring Cloud Gateway&lt;br&gt;Routing · Circuit Breaker" vertex="1">
+          <mxGeometry height="80" width="300" x="560" y="70" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-infra" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#000000;verticalAlign=top;fontSize=11;" value="Cross-cutting infrastructure" vertex="1">
+          <mxGeometry height="100" width="500" x="1110" y="55" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-eureka" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="Eureka :8070&lt;br&gt;Service Discovery" vertex="1">
+          <mxGeometry height="55" width="150" x="1125" y="85" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-config" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="Config Server :8071&lt;br&gt;Configuration" vertex="1">
+          <mxGeometry height="55" width="150" x="1285" y="85" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-kafkaui" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="Kafka UI :8090&lt;br&gt;Topic Monitoring" vertex="1">
+          <mxGeometry height="55" width="150" x="1445" y="85" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e1" edge="1" parent="1" source="accept-gw" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" target="accept-eureka" value="discover (lb://)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-friend" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="&lt;b&gt;Friend Service :8003&lt;/b&gt;&lt;br&gt;(Friend Context)" vertex="1">
+          <mxGeometry height="70" width="230" x="597" y="250" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-frienddb" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#ffffff;strokeColor=#000000;fontSize=11;" value="frienddb&lt;br&gt;PostgreSQL" vertex="1">
+          <mxGeometry height="80" width="100" x="1010" y="255" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-kafka" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="&lt;b&gt;Kafka – Message Broker :29092&lt;/b&gt;&lt;br&gt;Topic: friend.friendship.created.v1" vertex="1">
+          <mxGeometry height="80" width="300" x="560" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-feed" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="&lt;b&gt;Feed Service :8004&lt;/b&gt;&lt;br&gt;(Feed Context)" vertex="1">
+          <mxGeometry height="70" width="230" x="-20" y="625" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-feeddb" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#ffffff;strokeColor=#000000;fontSize=11;" value="feeddb&lt;br&gt;PostgreSQL" vertex="1">
+          <mxGeometry height="80" width="100" x="45" y="800" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-orch" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="&lt;b&gt;Workflow Orchestrator :8085&lt;/b&gt;&lt;br&gt;(Saga: friend-backfill)" vertex="1">
+          <mxGeometry height="80" width="300" x="560" y="620" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-backfilldb" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#ffffff;strokeColor=#000000;fontSize=11;" value="backfilldb&lt;br&gt;PostgreSQL" vertex="1">
+          <mxGeometry height="80" width="100" x="310" y="800" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-zeebe" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="&lt;b&gt;Camunda 8 – Zeebe :26500&lt;/b&gt;&lt;br&gt;BPMN: friend-backfill · Operate :8080" vertex="1">
+          <mxGeometry height="80" width="320" x="630" y="880" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-post" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="&lt;b&gt;Post Service :8002&lt;/b&gt;&lt;br&gt;(Post Context)" vertex="1">
+          <mxGeometry height="70" width="230" x="1150" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-postdb" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#ffffff;strokeColor=#000000;fontSize=11;" value="postdb&lt;br&gt;PostgreSQL" vertex="1">
+          <mxGeometry height="80" width="100" x="1215" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-cmt" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="&lt;b&gt;Comment Service :8005&lt;/b&gt;&lt;br&gt;(Comment Context)" vertex="1">
+          <mxGeometry height="70" width="230" x="1150" y="610" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-cmtdb" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#ffffff;strokeColor=#000000;fontSize=11;" value="commentdb&lt;br&gt;PostgreSQL" vertex="1">
+          <mxGeometry height="80" width="100" x="1500" y="600" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-inter" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;fontSize=12;" value="&lt;b&gt;Interaction Service :8007&lt;/b&gt;&lt;br&gt;(Interaction Context)" vertex="1">
+          <mxGeometry height="70" width="230" x="1150" y="760" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-interdb" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#ffffff;strokeColor=#000000;fontSize=11;" value="interactiondb&lt;br&gt;PostgreSQL" vertex="1">
+          <mxGeometry height="80" width="100" x="1500" y="755" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e2" edge="1" parent="1" source="accept-user" style="endArrow=block;endFill=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" target="accept-gw" value="1: POST /friends/requests/{requestId}/accept&lt;br&gt;[200 {friendshipId} | 403 không phải người nhận |&lt;br&gt;404 không có lời mời | 409 lời mời đã xử lý]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e3" edge="1" parent="1" source="accept-gw" style="endArrow=block;endFill=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="accept-friend" value="1.1: acceptFriendRequest(requestId, byUserId = X)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e4" edge="1" parent="1" source="accept-friend" style="endArrow=none;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" target="accept-frienddb" value="1.2: JDBC&lt;br&gt;friend_request → ACCEPTED&lt;br&gt;+ friendship + outbox_event&lt;br&gt;(1 transaction)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e5" edge="1" parent="1" source="accept-friend" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="accept-kafka" value="2: publish friend.friendship.created.v1&lt;br&gt;{friendshipId, userId, friendId, createdAt}">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e6" edge="1" parent="1" source="accept-kafka" style="endArrow=open;endSize=8;dashed=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" target="accept-orch" value="3: consume friend.friendship.created.v1&lt;br&gt;[event trùng → bỏ qua]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e7" edge="1" parent="1" source="accept-orch" style="endArrow=none;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.1;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="accept-backfilldb" value="3.1: JDBC&lt;br&gt;consumed_event (inbox)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e8" edge="1" parent="1" source="accept-orch" style="endArrow=block;endFill=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.25;exitY=1;exitDx=0;exitDy=0;entryX=0.019;entryY=0.036;entryDx=0;entryDy=0;entryPerimeter=0;" target="accept-zeebe" value="3.2: publishMessage(friendship-created,&lt;br&gt;correlationKey = eventId)&lt;br&gt;[ALREADY_EXISTS → coi như đã gửi]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e9" edge="1" parent="1" source="accept-zeebe" style="endArrow=block;endFill=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.578;exitY=0.025;exitDx=0;exitDy=0;entryX=0.85;entryY=1;entryDx=0;entryDy=0;exitPerimeter=0;" target="accept-orch" value="4, 5, 6, 7 [, 8]: activate job&lt;br&gt;fetch-candidate-posts → 3 job tín hiệu song song →&lt;br&gt;rank-insert-feed → confirm-backfill&lt;br&gt;[→ delete-feed-entries]&lt;br&gt;&lt;i&gt;trả lời: completeJob | failJob(retries−1) |&lt;br&gt;throwError(USER_BLOCKED)&lt;/i&gt;">
+          <mxGeometry relative="1" x="-0.3185" y="-65" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="accept-e10" edge="1" parent="1" source="accept-orch" style="endArrow=block;endFill=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.904;exitY=0.021;exitDx=0;exitDy=0;edgeStyle=orthogonalEdgeStyle;exitPerimeter=0;" target="accept-post" value="4.1: fetchCandidatePosts(authorId,&lt;br&gt;sinceDays = 30, limit = 50)&lt;br&gt;→ [{postId, createdAt}]&lt;br&gt;[5xx / timeout → retry | 4xx → incident]">
+          <mxGeometry relative="1" x="0.1302" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="831.2" y="620" />
+              <mxPoint x="830" y="620" />
+              <mxPoint x="830" y="550" />
+              <mxPoint x="1090" y="550" />
+              <mxPoint x="1090" y="460" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="accept-e11" edge="1" parent="1" source="accept-orch" style="endArrow=block;endFill=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.4;exitDx=0;exitDy=0;entryX=0;entryY=0.6;entryDx=0;entryDy=0;" target="accept-cmt" value="5b: commentCounts(postIds)&lt;br&gt;commentAffinity(userId, authorId, 90 ngày)&lt;br&gt;[hết retry → dùng 0]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e12" edge="1" parent="1" source="accept-orch" style="endArrow=block;endFill=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;exitX=1;exitY=0.8;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;edgeStyle=orthogonalEdgeStyle;" target="accept-inter" value="5a: reactionCounts(postIds)&lt;br&gt;reactionAffinity(userId, authorId, 90 ngày)&lt;br&gt;[hết retry → dùng 0]">
+          <mxGeometry relative="1" x="-0.0005" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e13" edge="1" parent="1" source="accept-orch" style="endArrow=block;endFill=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;exitX=0.05;exitY=0;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;edgeStyle=orthogonalEdgeStyle;" target="accept-friend" value="5c: mutualFriendCount(userId, friendId)&lt;br&gt;[hết retry → dùng 0]">
+          <mxGeometry relative="1" x="0.0019" as="geometry">
+            <Array as="points">
+              <mxPoint x="575" y="590" />
+              <mxPoint x="460" y="590" />
+              <mxPoint x="460" y="285" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="accept-e14" edge="1" parent="1" source="accept-orch" style="endArrow=block;endFill=1;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" target="accept-feed" value="6.1: rankInsertFeed(userId, authorId, candidates,&lt;br&gt;signals, workflowKey, rankedAt) → {inserted, skipped}&lt;br&gt;7.1: confirmBackfill(userId) [204 | 409 USER_BLOCKED]&lt;br&gt;8.1 [bù trừ]: deleteFeedEntries(workflowKey)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e15" edge="1" parent="1" source="accept-feed" style="endArrow=none;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" target="accept-feeddb" value="JDBC&lt;br&gt;feed_entry + score (ON CONFLICT DO NOTHING)&lt;br&gt;blocked_pair">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e16" edge="1" parent="1" source="accept-post" style="endArrow=none;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" target="accept-postdb" value="JDBC">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e17" edge="1" parent="1" source="accept-cmt" style="endArrow=none;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" target="accept-cmtdb" value="JDBC">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="accept-e18" edge="1" parent="1" source="accept-inter" style="endArrow=none;html=1;rounded=0;fontSize=10;labelBackgroundColor=#ffffff;" target="accept-interdb" value="JDBC">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

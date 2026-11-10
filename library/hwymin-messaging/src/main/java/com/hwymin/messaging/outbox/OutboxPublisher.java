@@ -12,13 +12,6 @@ import java.time.Clock;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Bên DUY NHẤT được gửi event lên Kafka: định kỳ lấy các dòng outbox chưa publish, gửi, rồi đánh dấu published_at.
- * <p>
- * Đảm bảo at-least-once: nếu tiến trình chết sau khi Kafka đã nhận nhưng trước khi commit published_at thì dòng đó
- * được gửi lại, nên consumer BẮT BUỘC chống trùng bằng eventId (xem InboxGuard). Đó là lý do outbox không đạt
- * exactly-once và không cố giả vờ.
- */
 public class OutboxPublisher {
 
 	private static final Logger log = LoggerFactory.getLogger(OutboxPublisher.class);
@@ -40,7 +33,6 @@ public class OutboxPublisher {
 		this.clock = clock;
 	}
 
-	// fixedDelay (không phải fixedRate): lượt sau chỉ bắt đầu khi lượt trước xong, nên một instance không tự chạy chồng.
 	@Scheduled(fixedDelayString = "${hwymin.outbox.poll-interval:PT0.5S}")
 	public void publishPending() {
 		transaction.executeWithoutResult(status -> publishBatch());
@@ -61,8 +53,6 @@ public class OutboxPublisher {
 				event.recordFailedAttempt();
 				log.warn("Outbox event {} ({}) not published, attempt {}: {}", event.getId(), event.getEventType(),
 						event.getAttempts(), ex.toString());
-				// Dừng cả lô tại lỗi đầu tiên: nếu cứ gửi tiếp các event sau thì event cùng khoá partition có thể
-				// đến Kafka trước event đã lỗi, đảo thứ tự. Các dòng còn lại được thử lại ở lượt sau.
 				break;
 			}
 		}

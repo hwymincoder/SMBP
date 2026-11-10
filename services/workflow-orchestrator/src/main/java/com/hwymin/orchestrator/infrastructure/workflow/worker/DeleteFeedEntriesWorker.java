@@ -9,11 +9,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
-/**
- * Compensation handler "delete-feed-entries" của bulk-insert-feed. Zeebe chạy nó khi compensation được kích hoạt, và
- * chỉ với bulk-insert-feed đã hoàn tất. Xoá THEO workflowKey (key của process instance), không theo userId: chỉ hoàn
- * tác đúng những dòng workflow này đã tạo, dòng có từ fan-out của slice A vẫn còn nguyên (xem FeedBackfillJdbcRepository).
- */
 @Component
 public class DeleteFeedEntriesWorker {
 

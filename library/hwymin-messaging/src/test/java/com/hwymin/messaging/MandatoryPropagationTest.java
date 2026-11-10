@@ -30,17 +30,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code @Transactional(propagation = MANDATORY)} của OutboxRecorder.record và InboxGuard.firstTime: gọi NGOÀI transaction
- * phải ném IllegalTransactionStateException chứ không được âm thầm mở transaction riêng. Điều này quyết định tính nguyên
- * tử của outbox/inbox (xem javadoc hai class), nhưng trước đây không test nào bắt: hạ MANDATORY xuống REQUIRED vẫn xanh
- * toàn bộ.
- * <p>
- * Cần một proxy thật của Spring (annotation chỉ có tác dụng qua proxy), nên dựng context tối thiểu với
- * {@code @EnableTransactionManagement} và một transaction manager giả không cần DB. Mỗi lệnh gọi ngoài transaction đi kèm
- * một lệnh gọi TRONG transaction: nếu proxy không hoạt động thì cả hai cùng qua và test "ngoài transaction" đỏ, nên test
- * không thể xanh chỉ vì cấu hình sai.
- */
 class MandatoryPropagationTest {
 
 	private AnnotationConfigApplicationContext context;
@@ -128,10 +117,6 @@ class MandatoryPropagationTest {
 		}
 	}
 
-	/**
-	 * Transaction manager không có tài nguyên thật, chỉ nhớ "đang có transaction hay không" để propagation hoạt động đúng
-	 * như với một transaction manager thật (giống ResourcelessTransactionManager của Spring Batch).
-	 */
 	static class BookkeepingTransactionManager extends AbstractPlatformTransactionManager {
 
 		private static final class Transaction {

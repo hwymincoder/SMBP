@@ -1,48 +1,71 @@
 package com.hwymin.feed.application.usecase;
 
-import com.hwymin.feed.application.command.BulkInsertFeedCommand;
-import com.hwymin.feed.domain.repository.FeedBackfillRepository;
+import com.hwymin.feed.application.command.RankInsertCommand;
+import com.hwymin.feed.domain.ranking.RankingPolicy;
+import com.hwymin.feed.domain.repository.BackfillJobStore;
+import com.hwymin.feed.domain.repository.FeedEntryStore;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Các bước backfill feed do workflow (Zeebe) điều khiển. Use case này KHÔNG giữ trạng thái của workflow: không có bảng
- * "đang chạy đến đâu". Mỗi bước là một thao tác nhỏ, gọi lại an toàn, và là ranh giới transaction của nó.
- */
 @Service
 public class BackfillFeedUseCase {
 
-	/** Quy tắc nghiệp vụ từ chối: người dùng bị khoá nên không nhận backfill. Api dịch nó thành 409. */
+	public record InsertResult(int inserted, int skipped) {
+	}
+
 	public static class UserBlockedException extends RuntimeException {
 
-		public UserBlockedException(UUID userId) {
-			super("user " + userId + " is blocked");
+		public UserBlockedException(UUID a, UUID b) {
+			super("users " + a + " and " + b + " have blocked each other");
 		}
 	}
 
-	private final FeedBackfillRepository backfill;
+	private final BackfillJobStore jobs;
+	private final FeedEntryStore feedEntries;
 
-	public BackfillFeedUseCase(FeedBackfillRepository backfill) {
-		this.backfill = backfill;
+	public BackfillFeedUseCase(BackfillJobStore jobs, FeedEntryStore feedEntries) {
+		this.jobs = jobs;
+		this.feedEntries = feedEntries;
 	}
 
 	@Transactional
-	public FeedBackfillRepository.InsertResult bulkInsert(BulkInsertFeedCommand command) {
-		return backfill.bulkInsert(command.userId(), command.authorId(), command.postIds(), command.workflowKey());
-	}
-
-	/** Kiểm tra nghiệp vụ SAU khi đã chèn: ném {@link UserBlockedException} nếu người dùng bị khoá. */
-	@Transactional(readOnly = true)
-	public void confirm(UUID userId) {
-		if (backfill.isBlocked(userId)) {
-			throw new UserBlockedException(userId);
+	public InsertResult rankInsert(RankInsertCommand command) {
+		UUID jobId = jobs.start(command.friendshipId(), command.userAId(), command.userBId(), command.triggerEventId(),
+				command.workflowKey());
+		int inserted = 0;
+		int skipped = 0;
+		for (RankInsertCommand.Direction direction : command.directions()) {
+			double affinity = RankingPolicy.affinity(direction.reactionAffinity(), direction.commentAffinity(),
+					command.mutualFriends());
+			List<RankingPolicy.Ranked> selected = RankingPolicy.select(direction.candidates(), affinity,
+					command.rankedAt());
+			int written = feedEntries.insertBackfill(direction.userId(), direction.authorId(), selected, jobId);
+			inserted += written;
+			skipped += selected.size() - written;
 		}
+		return new InsertResult(inserted, skipped);
 	}
 
 	@Transactional
-	public int deleteCreatedBy(long workflowKey) {
-		return backfill.deleteCreatedBy(workflowKey);
+	public void confirm(UUID userAId, UUID userBId, long workflowKey) {
+		if (jobs.isBlockedBetween(userAId, userBId)) {
+			throw new UserBlockedException(userAId, userBId);
+		}
+		jobs.complete(workflowKey);
+	}
+
+	@Transactional
+	public int compensate(long workflowKey) {
+		Optional<UUID> job = jobs.findByWorkflowKey(workflowKey);
+		if (job.isEmpty()) {
+			return 0;
+		}
+		int deleted = feedEntries.deleteByJob(job.get());
+		jobs.markCompensated(job.get());
+		return deleted;
 	}
 }

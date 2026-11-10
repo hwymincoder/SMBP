@@ -1,39 +1,68 @@
 package com.hwymin.friend.api.controller;
 
-import com.hwymin.friend.api.dto.CreateFriendshipRequest;
-import com.hwymin.friend.api.dto.CreateFriendshipResponse;
-import com.hwymin.friend.application.usecase.CreateFriendshipUseCase;
+import com.hwymin.friend.api.dto.FriendResponse;
+import com.hwymin.friend.api.dto.PageResponse;
+import com.hwymin.friend.application.exception.ServiceException;
+import com.hwymin.friend.application.usecase.FriendshipUseCase;
+import com.hwymin.friend.application.usecase.Page;
+import com.hwymin.friend.application.usecase.RelationshipUseCase;
+import com.hwymin.friend.domain.entity.Friendship;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
-// Path "/friends" (không phải "/friendships"): khớp quy ước gateway = số nhiều của TÊN SERVICE (post-service -> /posts
-// khớp sẵn PostController), để route không cần path-rewrite. "Friendship" vẫn là tên entity/payload/topic bên trong.
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
 @RestController
-@RequestMapping("/friends")
+@RequestMapping("/api/v1/friends")
 class FriendController {
 
-	private final CreateFriendshipUseCase createFriendship;
+	private static final int MAX_RELATIONSHIPS = 100;
 
-	FriendController(CreateFriendshipUseCase createFriendship) {
-		this.createFriendship = createFriendship;
+	record RelationshipsRequest(List<UUID> userIds) {
 	}
 
-	@PostMapping
-	@ResponseStatus(HttpStatus.CREATED)
-	CreateFriendshipResponse create(@RequestBody CreateFriendshipRequest request) {
-		if (request.userId() == null || request.friendId() == null) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "userId and friendId are required");
+	private final FriendshipUseCase friendships;
+	private final RelationshipUseCase relationships;
+
+	FriendController(FriendshipUseCase friendships, RelationshipUseCase relationships) {
+		this.friendships = friendships;
+		this.relationships = relationships;
+	}
+
+	@GetMapping
+	PageResponse<FriendResponse> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) UUID userId,
+			@RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int limit) {
+		CurrentUser.requireLimit(limit);
+		UUID viewerId = CurrentUser.of(jwt);
+		Page<Friendship> page = friendships.list(userId == null ? viewerId : userId, viewerId,
+				CurrentUser.blankToNull(cursor), limit);
+		return new PageResponse<>(page.items().stream().map(FriendResponse::of).toList(), page.nextCursor());
+	}
+
+	@PostMapping("/relationships")
+	Map<String, List<RelationshipUseCase.View>> relationships(@AuthenticationPrincipal Jwt jwt,
+			@RequestBody RelationshipsRequest request) {
+		if (request.userIds() == null || request.userIds().size() > MAX_RELATIONSHIPS) {
+			throw ServiceException.badRequest("userIds must contain at most " + MAX_RELATIONSHIPS + " ids");
 		}
-		// Kiểm tra đầu vào (không cho tự kết bạn với chính mình) - lỗi của người gọi, để ở tầng API, không đưa
-		// ResponseStatusException (khái niệm HTTP) xuống use case.
-		if (request.userId().equals(request.friendId())) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "userId and friendId must be different");
-		}
-		return new CreateFriendshipResponse(createFriendship.create(request.userId(), request.friendId()));
+		return Map.of("relationships", relationships.views(CurrentUser.of(jwt), request.userIds()));
+	}
+
+	@DeleteMapping("/{friendId}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void unfriend(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID friendId) {
+		friendships.unfriend(CurrentUser.of(jwt), friendId);
 	}
 }

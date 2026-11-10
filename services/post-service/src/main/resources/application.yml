@@ -21,11 +21,30 @@ spring:
     locations: classpath:db/migration/post
   jpa:
     open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: http://localhost:${USER_SERVICE_PORT:8001}/.well-known/jwks.json
   kafka:
     bootstrap-servers: localhost:${KAFKA_PORT:29092}
     producer:
       # Chỉ coi là đã gửi khi mọi replica đồng bộ đã nhận; publisher chỉ đánh dấu published_at sau khi có ack này.
       acks: all
+
+clients:
+  friend-service-url: http://localhost:${FRIEND_SERVICE_PORT:8003}
+
+media:
+  endpoint: ${MINIO_ENDPOINT:http://localhost:${MINIO_PORT:9000}}
+  access-key: ${MINIO_ACCESS_KEY:smbpminio}
+  secret-key: ${MINIO_SECRET_KEY:smbpminio-local}
+  bucket: ${MINIO_BUCKET:smbp-media}
+  public-url: ${MINIO_PUBLIC_URL:http://localhost:9000}
 
 eureka:
   client:

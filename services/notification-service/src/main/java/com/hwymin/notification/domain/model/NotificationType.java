@@ -1,0 +1,5 @@
+package com.hwymin.notification.domain.model;
+
+public enum NotificationType {
+	POST_CREATED, COMMENT_CREATED, COMMENT_REPLIED, COMMENT_MENTIONED, REACTION_CREATED, FRIEND_REQUESTED, FRIEND_ACCEPTED
+}

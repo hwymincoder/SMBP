@@ -16,7 +16,6 @@ import java.net.ConnectException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Cách các trạng thái HTTP được xếp vào ba loại lỗi: đầu vào của cây quyết định trong JobFailureHandler. */
 class ServiceCallsTest {
 
 	private static MockClientHttpResponse response(int status, String body) {

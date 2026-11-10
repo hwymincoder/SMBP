@@ -2,7 +2,12 @@
 
 Khung base backend Java theo mô hình Maven multi-module, cùng convention với `bussiness-backend`.
 
-Repo hiện có **3 library** (`hwymin-common`, `hwymin-core`, `hwymin-messaging`), **3 service hạ tầng** (`config-server`, `eureka-server`, `api-gateway`) và **8 service nghiệp vụ** theo sơ đồ kiến trúc MSS_G7 (`user`, `post`, `friend`, `feed`, `comment`, `notification`, `interaction`, `workflow-orchestrator`) — `post-service`/`feed-service`/`friend-service`/`workflow-orchestrator` có nghiệp vụ thật, số còn lại là khung rỗng chờ code.
+Repo hiện có **3 library** (`hwymin-common`, `hwymin-core`, `hwymin-messaging`), **3 service hạ tầng** (`config-server`, `eureka-server`, `api-gateway`) và **8 service nghiệp vụ** theo sơ đồ kiến trúc MSS_G7 (`user`, `post`, `friend`, `feed`, `comment`, `notification`, `interaction`, `workflow-orchestrator`) — tất cả đều đã có nghiệp vụ.
+
+Giao diện nằm ở [frontend/](frontend/README.md) (React + Vite). Đã có đủ các màn chính.
+
+**Mới vào dự án?** Làm theo [docs/E2E-FLOWS.md](docs/E2E-FLOWS.md) để tự chạy và lần theo các luồng end-to-end
+(đăng bài → feed qua Kafka; kết bạn → saga xếp hạng trên Zeebe, có compensation; upload và story qua MinIO), kèm Postman collection ở `docs/postman/`.
 
 ## Stack
 
@@ -40,13 +45,13 @@ SMBP/
 │   └── api-gateway/                     # :8072
 ├── services/
 │   ├── pom.xml                          # Aggregator (parent = root)
-│   ├── user-service/                    # :8001, khung rỗng: Auth, Profile, User Type
-│   ├── post-service/                    # :8002, mẫu producer: ghi post + outbox_event cùng transaction
-│   ├── friend-service/                  # :8003, producer thật: ghi friendship + outbox_event cùng transaction
-│   ├── feed-service/                    # :8004, mẫu consumer: InboxGuard + fan-out vào DB riêng
-│   ├── comment-service/                 # :8005, khung rỗng: Comment, Reply, Mention
-│   ├── notification-service/            # :8006, khung rỗng: Events, Realtime, Inbox
-│   ├── interaction-service/             # :8007 (chưa chốt), khung tối thiểu - port/DB còn TBD theo sơ đồ
+│   ├── user-service/                    # :8001, Auth, Profile, User Type, avatar (MinIO)
+│   ├── post-service/                    # :8002, bài viết, media và story (MinIO), outbox
+│   ├── friend-service/                  # :8003, lời mời, bạn bè, chặn người dùng
+│   ├── feed-service/                    # :8004, fan-out, feed xếp hạng, system feed, cache Redis
+│   ├── comment-service/                 # :8005, producer: bình luận, reply 1 cấp, mention, ảnh (API /api/v1/..., JWT qua JWKS)
+│   ├── notification-service/            # :8006, thông báo in-app, SSE, email OTP
+│   ├── interaction-service/             # :8007, reaction trên bài viết và bình luận
 │   ├── workflow-orchestrator/           # :8085, chạy mọi saga Zeebe (hiện có friend-backfill), có compensation
 │   └── messaging-e2e/                   # chỉ có test end-to-end của các service trên (cần Docker)
 ├── docker/

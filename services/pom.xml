@@ -16,14 +16,6 @@
     <name>services</name>
     <description>Deployable Spring Boot services</description>
 
-    <!--
-        post-service (producer) và feed-service (consumer) là slice mẫu cho transactional outbox + idempotent consumer.
-        Mỗi service kế thừa spring-boot-starter-parent trực tiếp, không kế thừa POM này.
-
-        user-service, friend-service, comment-service, notification-service, interaction-service: khung rỗng theo sơ
-        đồ kiến trúc MSS_G7 (chưa có nghiệp vụ) - copy layout post-service khi bắt đầu viết code thật, xem
-        docs/ARCHITECTURE.md mục 4.3. interaction-service cổng/DB còn TBD, xem pom.xml của nó.
-    -->
     <modules>
         <module>user-service</module>
         <module>post-service</module>
@@ -33,7 +25,6 @@
         <module>notification-service</module>
         <module>interaction-service</module>
         <module>workflow-orchestrator</module>
-        <!-- Test-only: chạy post-service và feed-service chung một JVM để kiểm tra luồng end-to-end. Để cuối cùng. -->
         <module>messaging-e2e</module>
     </modules>
 </project>

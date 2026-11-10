@@ -6,7 +6,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 
-/** Bật phía CONSUMER: service nào nhận event thì @Import class này (producer thì không). */
 @Configuration(proxyBeanMethods = false)
 @Import(EventCodecConfiguration.class)
 public class InboxConfiguration {

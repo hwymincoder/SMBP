@@ -41,14 +41,14 @@ Tất cả cổng host đều bind `127.0.0.1`, không nghe trên LAN.
 
 | # | Service | Cổng | Database | Có nghiệp vụ? |
 |---|---|---|---|---|
-| 1 | user-service | 8001 | `userdb` | Khung rỗng |
-| 2 | post-service | 8002 | `postdb` | ✅ Producer mẫu (outbox) |
-| 3 | friend-service | 8003 | `frienddb` | ✅ Producer thật |
-| 4 | feed-service | 8004 | `feeddb` | ✅ Consumer mẫu (inbox guard) |
-| 5 | comment-service | 8005 | `commentdb` | Khung rỗng |
-| 6 | notification-service | 8006 | `notificationdb` | Khung rỗng |
-| 7 | interaction-service | 8007 | *(TBD)* | Khung tối thiểu, **chưa có datasource** |
-| 8 | workflow-orchestrator | 8085 | `backfilldb` | ✅ Saga Zeebe (friend-backfill) |
+| 1 | user-service | 8001 | `userdb` | ✅ Auth, hồ sơ, avatar (MinIO) |
+| 2 | post-service | 8002 | `postdb` | ✅ Bài viết, media, story (MinIO), outbox |
+| 3 | friend-service | 8003 | `frienddb` | ✅ Lời mời, bạn bè, chặn |
+| 4 | feed-service | 8004 | `feeddb` | ✅ Fan-out, feed xếp hạng, cache Redis |
+| 5 | comment-service | 8005 | `commentdb` | ✅ Bình luận, trả lời, mention |
+| 6 | notification-service | 8006 | `notificationdb` | ✅ Thông báo, SSE, email OTP |
+| 7 | interaction-service | 8007 | `interactiondb` | ✅ Reaction |
+| 8 | workflow-orchestrator | 8085 | `backfilldb` | ✅ Saga Zeebe (backfill có xếp hạng) |
 
 ---
 
@@ -196,7 +196,7 @@ Chạy theo thứ tự tuỳ nhu cầu. Mỗi lệnh dưới đây mở một te
 ./mvnw -B -ntp -f services/workflow-orchestrator/pom.xml spring-boot:run   # :8085 (cần Zeebe)
 ```
 
-#### Nhóm B — service khung rỗng (chỉ khởi động, không có endpoint nghiệp vụ)
+#### Nhóm B — các service còn lại
 
 ```bash
 ./mvnw -B -ntp -f services/user-service/pom.xml         spring-boot:run   # :8001
@@ -204,8 +204,6 @@ Chạy theo thứ tự tuỳ nhu cầu. Mỗi lệnh dưới đây mở một te
 ./mvnw -B -ntp -f services/notification-service/pom.xml spring-boot:run   # :8006
 ./mvnw -B -ntp -f services/interaction-service/pom.xml  spring-boot:run   # :8007
 ```
-
-> `interaction-service` **không có datasource, Flyway hay Kafka** (sơ đồ MSS_G7 ghi cổng/DB là "TBD"), nên nó chỉ cần `EUREKA_SERVER_PORT` là chạy được.
 
 #### 2.4.1. Chạy từ IntelliJ IDEA
 

@@ -36,3 +36,7 @@ Thumbs.db
 # docker/.env.example là file mẫu, phải được commit dù các rule .env.* ở trên
 !.env.example
 !**/.env.example
+
+# Frontend
+node_modules/
+dist/
