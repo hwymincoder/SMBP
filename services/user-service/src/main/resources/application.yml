@@ -38,6 +38,19 @@ spring:
       # Dùng chung Redis của docker/compose.infra.yml với api-gateway; mọi key của service này có tiền tố "user:".
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+  cloud:
+    openfeign:
+      client:
+        config:
+          # Key = @FeignClient name. Search and profile view wait on this call, so it must fail fast.
+          friend-service:
+            connect-timeout: 2000
+            read-timeout: 3000
+            logger-level: basic
+
+# Direct URL used by the Feign client. Set it to an empty value to resolve friend-service through Eureka instead.
+clients:
+  friend-service-url: http://localhost:${FRIEND_SERVICE_PORT:8003}
 
 media:
   endpoint: ${MINIO_ENDPOINT:http://localhost:${MINIO_PORT:9000}}
