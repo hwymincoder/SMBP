@@ -27,6 +27,16 @@ spring:
     consumer:
       # Group mới (chưa có offset) đọc từ đầu topic; an toàn nhờ InboxGuard chống trùng.
       auto-offset-reset: earliest
+  cloud:
+    openfeign:
+      client:
+        config:
+          # Every backfill client (post, feed, interaction, comment, friend). Same timeouts as the previous
+          # RestClient (connect 2s, response 5s). Feign does not retry (Retryer.NEVER_RETRY): Zeebe owns retries.
+          default:
+            connect-timeout: 2000
+            read-timeout: 5000
+            logger-level: basic
 
 camunda:
   client:
@@ -36,6 +46,7 @@ camunda:
     rest-address: http://localhost:${OPERATE_PORT:8080}
 
 backfill:
+  # Direct URLs used by the Feign clients. Set one to an empty value to resolve that service through Eureka instead.
   post-service-url: http://localhost:${POST_SERVICE_PORT:8002}
   feed-service-url: http://localhost:${FEED_SERVICE_PORT:8004}
   interaction-service-url: http://localhost:${INTERACTION_SERVICE_PORT:8007}
