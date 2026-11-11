@@ -11,7 +11,6 @@ import io.camunda.client.api.worker.JobClient;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-import java.net.URI;
 import java.time.Duration;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -24,9 +23,7 @@ class JobFailureHandlerTest {
 
 	private static final Duration BACKOFF = Duration.ofMillis(500);
 
-	private final JobFailureHandler handler = new JobFailureHandler(new BackfillProperties(URI.create("http://post"),
-			URI.create("http://feed"), URI.create("http://interaction"), URI.create("http://comment"),
-			URI.create("http://friend"), 30, 50, 90, Duration.ofSeconds(2), Duration.ofSeconds(5), BACKOFF));
+	private final JobFailureHandler handler = new JobFailureHandler(new BackfillProperties(30, 50, 90, BACKOFF));
 	private final JobClient client = mock(JobClient.class, Mockito.RETURNS_DEEP_STUBS);
 	private final ActivatedJob job = mock(ActivatedJob.class);
 

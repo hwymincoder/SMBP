@@ -2,6 +2,7 @@ package com.hwymin.user.api.exception;
 
 import com.hwymin.user.api.dto.Problem;
 import com.hwymin.user.application.exception.AccountDisabledException;
+import com.hwymin.user.application.exception.DependencyUnavailableException;
 import com.hwymin.user.application.exception.EmailAlreadyUsedException;
 import com.hwymin.user.application.exception.EmailAlreadyVerifiedException;
 import com.hwymin.user.application.exception.EmailNotVerifiedException;
@@ -70,6 +71,11 @@ class UserExceptionHandler {
 	@ExceptionHandler(InvalidAccessTokenException.class)
 	ResponseEntity<Problem> invalidAccessToken(InvalidAccessTokenException ex) {
 		return problem(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", ex);
+	}
+
+	@ExceptionHandler(DependencyUnavailableException.class)
+	ResponseEntity<Problem> dependencyUnavailable(DependencyUnavailableException ex) {
+		return problem(HttpStatus.SERVICE_UNAVAILABLE, "DEPENDENCY_UNAVAILABLE", ex);
 	}
 
 	@ExceptionHandler(UserNotFoundException.class)

@@ -27,6 +27,10 @@ public interface UserBlockRepository extends JpaRepository<UserBlock, UUID> {
 
 	List<UserBlock> findByBlockerIdOrderByCreatedAtDesc(UUID blockerId);
 
+	/** Ids of the users who have blocked {@code blockedId} (one direction only: they are hidden from it). */
+	@Query("select b.blockerId from UserBlock b where b.blockedId = :blockedId")
+	List<UUID> findBlockerIds(@Param("blockedId") UUID blockedId);
+
 	@Modifying
 	@Query("delete from UserBlock b where b.blockerId = :blockerId and b.blockedId = :blockedId")
 	int deleteBlock(@Param("blockerId") UUID blockerId, @Param("blockedId") UUID blockedId);

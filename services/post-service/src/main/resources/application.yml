@@ -35,8 +35,19 @@ spring:
     producer:
       # Chỉ coi là đã gửi khi mọi replica đồng bộ đã nhận; publisher chỉ đánh dấu published_at sau khi có ack này.
       acks: all
+  cloud:
+    openfeign:
+      client:
+        config:
+          # Key = @FeignClient name. Same timeouts as the previous RestClient (connect 2s, read 3s).
+          friend-service:
+            connect-timeout: 2000
+            read-timeout: 3000
+            logger-level: basic
 
 clients:
+  # Direct URL to friend-service, used by the FriendFeignClient. Set it to an empty value
+  # (CLIENTS_FRIEND_SERVICE_URL=) to resolve "friend-service" through Eureka instead.
   friend-service-url: http://localhost:${FRIEND_SERVICE_PORT:8003}
 
 media:

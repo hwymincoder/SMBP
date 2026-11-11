@@ -2,28 +2,26 @@ package com.hwymin.feed.infrastructure.client;
 
 import com.hwymin.feed.domain.port.PostCatalog;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Adapter from the {@link PostCatalog} port to post-service, over OpenFeign. Failures are not swallowed: a feign
+ * exception reaches {@code FeedExceptionHandler}, which answers {@code 503 DEPENDENCY_UNAVAILABLE}.
+ */
 @Component
 class PostServiceClient implements PostCatalog {
 
-	record BatchResponse(List<Post> posts) {
-	}
+	private final PostFeignClient posts;
 
-	private final RestClient postRestClient;
-
-	PostServiceClient(RestClient postRestClient) {
-		this.postRestClient = postRestClient;
+	PostServiceClient(PostFeignClient posts) {
+		this.posts = posts;
 	}
 
 	@Override
 	public List<Post> batch(Collection<UUID> postIds) {
-		return postRestClient.post().uri("/internal/posts/batch").body(Map.of("postIds", postIds)).retrieve()
-				.body(BatchResponse.class).posts();
+		return posts.batch(new PostFeignClient.BatchRequest(postIds)).posts();
 	}
 }

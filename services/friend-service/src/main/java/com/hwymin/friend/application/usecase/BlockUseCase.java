@@ -37,6 +37,12 @@ public class BlockUseCase {
 		return blocks.findByBlockerIdOrderByCreatedAtDesc(userId);
 	}
 
+	/** Who has blocked {@code userId}: user-service hides these people from that user's search and profile view. */
+	@Transactional(readOnly = true)
+	public List<UUID> blockerIdsOf(UUID userId) {
+		return blocks.findBlockerIds(userId);
+	}
+
 	@Transactional
 	public void block(UUID blockerId, UUID blockedId) {
 		if (blockerId.equals(blockedId)) {

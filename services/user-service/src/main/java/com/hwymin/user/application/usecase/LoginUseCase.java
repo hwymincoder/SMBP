@@ -11,8 +11,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+
 @Service
 public class LoginUseCase {
+
+	/** BCrypt chỉ dùng 72 byte đầu; lúc đặt mật khẩu đã chặn dài hơn (RequestValidator.MAX_PASSWORD_BYTES). */
+	static final int MAX_BCRYPT_BYTES = 72;
 
 	private final UserRepository users;
 	private final PasswordEncoder passwords;
@@ -31,6 +36,11 @@ public class LoginUseCase {
 	 */
 	@Transactional
 	public AuthTokens login(String email, String password, String deviceId) {
+		// Mật khẩu dài hơn 72 byte không thể là mật khẩu của ai (lúc đặt đã bị chặn), và BCrypt của Spring Security 7
+		// ném lỗi với chuỗi như vậy: coi thẳng là sai thông tin đăng nhập.
+		if (password == null || password.getBytes(StandardCharsets.UTF_8).length > MAX_BCRYPT_BYTES) {
+			throw new InvalidCredentialsException();
+		}
 		User user = users.findByEmail(User.normalizeEmail(email))
 			.filter(u -> passwords.matches(password, u.getPasswordHash()))
 			.orElseThrow(InvalidCredentialsException::new);

@@ -36,7 +36,30 @@ spring:
     consumer:
       # Group mới (chưa có offset) đọc từ đầu topic thay vì bỏ lỡ các event đã có: fan-out an toàn nhờ InboxGuard chống trùng.
       auto-offset-reset: earliest
+  cloud:
+    openfeign:
+      client:
+        config:
+          # Key = @FeignClient name. Same timeouts as the previous RestClient (connect 1s, read 2s): the feed is
+          # served on the request path, so a slow dependency must fail fast.
+          post-service:
+            connect-timeout: 1000
+            read-timeout: 2000
+            logger-level: basic
+          user-service:
+            connect-timeout: 1000
+            read-timeout: 2000
+            logger-level: basic
+          interaction-service:
+            connect-timeout: 1000
+            read-timeout: 2000
+            logger-level: basic
+          comment-service:
+            connect-timeout: 1000
+            read-timeout: 2000
+            logger-level: basic
 
+# Direct URLs used by the Feign clients. Set one to an empty value to resolve that service through Eureka instead.
 clients:
   post-service-url: http://localhost:${POST_SERVICE_PORT:8002}
   user-service-url: http://localhost:${USER_SERVICE_PORT:8001}
