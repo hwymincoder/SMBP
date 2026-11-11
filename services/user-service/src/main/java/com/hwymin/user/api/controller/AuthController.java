@@ -43,7 +43,12 @@ class AuthController {
 	@PostMapping("/login")
 	TokenResponse login(@RequestBody LoginRequest request) {
 		RequestValidator.requireEmail(request.email());
-		RequestValidator.requirePassword(request.password());
+		// Không áp luật đặt mật khẩu (tối thiểu 8 ký tự) khi đăng nhập: gõ sai mật khẩu ngắn vẫn là "sai mật khẩu"
+		// (401 INVALID_CREDENTIALS), không phải 400. Luật đó chỉ dùng cho đăng ký và đặt lại mật khẩu.
+		// Chỉ chặn rỗng (không dùng isBlank): đăng ký cho phép mật khẩu toàn dấu cách, người đó vẫn phải đăng nhập được.
+		if (request.password() == null || request.password().isEmpty()) {
+			throw RequestValidator.badRequest("password is required");
+		}
 		if (request.deviceId() != null && request.deviceId().length() > MAX_DEVICE_ID_LENGTH) {
 			throw RequestValidator.badRequest("deviceId must be at most " + MAX_DEVICE_ID_LENGTH + " characters");
 		}
