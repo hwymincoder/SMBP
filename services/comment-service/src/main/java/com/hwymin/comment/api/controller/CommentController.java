@@ -7,7 +7,7 @@ import com.hwymin.comment.api.dto.UpdateCommentRequest;
 import com.hwymin.comment.application.command.EditCommentCommand;
 import com.hwymin.comment.application.usecase.DeleteCommentUseCase;
 import com.hwymin.comment.application.usecase.EditCommentUseCase;
-import com.hwymin.comment.application.usecase.InternalCommentsUseCase;
+import com.hwymin.comment.application.usecase.LocateCommentUseCase;
 import com.hwymin.comment.application.usecase.ListRepliesUseCase;
 import com.hwymin.comment.application.usecase.ReplyToCommentUseCase;
 import org.springframework.http.HttpStatus;
@@ -37,20 +37,20 @@ class CommentController {
 	private final ListRepliesUseCase listReplies;
 	private final EditCommentUseCase editComment;
 	private final DeleteCommentUseCase deleteComment;
-	private final InternalCommentsUseCase comments;
+	private final LocateCommentUseCase locateComment;
 
 	CommentController(ReplyToCommentUseCase replyToComment, ListRepliesUseCase listReplies,
-			EditCommentUseCase editComment, DeleteCommentUseCase deleteComment, InternalCommentsUseCase comments) {
+			EditCommentUseCase editComment, DeleteCommentUseCase deleteComment, LocateCommentUseCase locateComment) {
 		this.replyToComment = replyToComment;
 		this.listReplies = listReplies;
 		this.editComment = editComment;
 		this.deleteComment = deleteComment;
-		this.comments = comments;
+		this.locateComment = locateComment;
 	}
 
 	@GetMapping
-	CommentLocation location(@PathVariable UUID commentId) {
-		return new CommentLocation(commentId, comments.activeComment(commentId).getPostId());
+	CommentLocation location(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID commentId) {
+		return new CommentLocation(commentId, locateComment.postOf(commentId, RequestMapper.currentUser(jwt)));
 	}
 
 	@PostMapping("/replies")
@@ -62,11 +62,12 @@ class CommentController {
 	}
 
 	@GetMapping("/replies")
-	CommentPageResponse replies(@PathVariable UUID commentId, @RequestParam(required = false) String cursor,
+	CommentPageResponse replies(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID commentId,
+			@RequestParam(required = false) String cursor,
 			@RequestParam(defaultValue = "" + RequestMapper.DEFAULT_LIMIT) int limit) {
 		RequestMapper.requireLimit(limit);
-		return CommentPageResponse.of(listReplies.list(commentId, cursor == null || cursor.isBlank() ? null : cursor,
-				limit));
+		return CommentPageResponse.of(listReplies.list(commentId, RequestMapper.currentUser(jwt),
+				cursor == null || cursor.isBlank() ? null : cursor, limit));
 	}
 
 	@PutMapping

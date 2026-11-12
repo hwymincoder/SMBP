@@ -366,6 +366,65 @@ class CommentApiIntegrationTest {
 		assertThat(response.body.path("count").asInt()).isZero();
 	}
 
+	// ---------------------------------------------------------------- quyền xem bài viết
+
+	/** Bob không xem được bài (bài FRIENDS/PRIVATE, hoặc hai bên chặn nhau): post-service trả viewable = false. */
+	void bobCannotSeeThePost() {
+		org.mockito.Mockito.when(postLookup.find(org.mockito.ArgumentMatchers.eq(postId), org.mockito.ArgumentMatchers.eq(bob)))
+				.thenReturn(java.util.Optional.of(new com.hwymin.comment.domain.port.PostLookup.PostInfo(alice, false)));
+	}
+
+	@Test
+	void commentsOfAPostTheViewerCannotSeeAreHidden() throws Exception {
+		String rootId = comment(alice, postId, "only for friends");
+		reply(alice, rootId, "still only for friends");
+		bobCannotSeeThePost();
+
+		Response list = call("GET", "/api/v1/posts/" + postId + "/comments", token(bob), null);
+		assertThat(list.status).as("C-03").isEqualTo(404);
+		assertThat(list.body.path("code").asString()).isEqualTo("POST_NOT_FOUND");
+
+		Response count = call("GET", "/api/v1/posts/" + postId + "/comments/count", token(bob), null);
+		assertThat(count.status).as("C-07").isEqualTo(404);
+		assertThat(count.body.path("code").asString()).isEqualTo("POST_NOT_FOUND");
+
+		Response replies = call("GET", "/api/v1/comments/" + rootId + "/replies", token(bob), null);
+		assertThat(replies.status).as("C-04").isEqualTo(404);
+		assertThat(replies.body.path("code").asString()).isEqualTo("COMMENT_NOT_FOUND");
+
+		Response reply = call("POST", "/api/v1/comments/" + rootId + "/replies", token(bob), Map.of("content", "hi"));
+		assertThat(reply.status).as("C-02").isEqualTo(404);
+		assertThat(reply.body.path("code").asString()).isEqualTo("COMMENT_NOT_FOUND");
+		assertThat(jdbc.queryForObject("SELECT reply_count FROM comments WHERE id = ?::uuid", Integer.class, rootId))
+				.as("the refused reply is not counted").isEqualTo(1);
+
+		Response locate = call("GET", "/api/v1/comments/" + rootId, token(bob), null);
+		assertThat(locate.status).as("C-08").isEqualTo(404);
+		assertThat(locate.body.path("code").asString()).isEqualTo("COMMENT_NOT_FOUND");
+
+		Response create = call("POST", "/api/v1/posts/" + postId + "/comments", token(bob), Map.of("content", "hi"));
+		assertThat(create.status).as("C-01").isEqualTo(404);
+		assertThat(create.body.path("code").asString()).isEqualTo("POST_NOT_FOUND");
+
+		assertThat(call("GET", "/api/v1/posts/" + postId + "/comments", token(alice), null).status)
+				.as("someone who can see the post still reads its comments").isEqualTo(200);
+		assertThat(call("GET", "/api/v1/comments/" + rootId + "/replies", token(alice), null).status).isEqualTo(200);
+		Response located = call("GET", "/api/v1/comments/" + rootId, token(alice), null);
+		assertThat(located.status).isEqualTo(200);
+		assertThat(located.body.path("postId").asString()).isEqualTo(postId.toString());
+		assertThat(count(postId)).isEqualTo(2);
+	}
+
+	@Test
+	void commentsOfAMissingPostAre404() throws Exception {
+		UUID gone = UUID.randomUUID();
+		org.mockito.Mockito.when(postLookup.find(org.mockito.ArgumentMatchers.eq(gone), org.mockito.ArgumentMatchers.any()))
+				.thenReturn(java.util.Optional.empty());
+
+		assertThat(call("GET", "/api/v1/posts/" + gone + "/comments", token(alice), null).status).isEqualTo(404);
+		assertThat(call("GET", "/api/v1/posts/" + gone + "/comments/count", token(alice), null).status).isEqualTo(404);
+	}
+
 	// ---------------------------------------------------------------- helpers
 
 	record Response(int status, JsonNode body) {
