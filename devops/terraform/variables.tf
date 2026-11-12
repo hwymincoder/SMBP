@@ -52,6 +52,21 @@ variable "ssh_public_key_path" {
   default     = "~/.ssh/smbp_ec2.pub"
 }
 
+variable "admin_ports" {
+  description = "Cổng trang quản trị: Eureka 8070, Mailpit 8025, Operate 8080, Kafka UI 8090, MinIO Console 9001."
+  type        = list(number)
+  default     = [8070, 8025, 8080, 8090, 9001]
+}
+
+variable "admin_allowed_cidrs" {
+  description = <<-EOT
+    Dải IP được vào trang quản trị. Mặc định mọi IP (đã có đăng nhập ở nginx).
+    An toàn hơn: chỉ IP của bạn, ví dụ ["113.161.x.x/32"].
+  EOT
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}
+
 variable "ssh_allowed_cidrs" {
   description = <<-EOT
     Dải IP được SSH (cổng 22). Mặc định mở cho mọi IP vì GitHub Actions SSH vào từ IP thay đổi liên tục;

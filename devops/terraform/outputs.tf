@@ -11,7 +11,17 @@ output "ssh_command" {
   value = "ssh -i ~/.ssh/smbp_ec2 ubuntu@${aws_eip.app.public_ip}"
 }
 
-output "ssh_tunnel_command" {
-  description = "Mở Eureka (8070), Mailpit (8025), Operate (8080), MinIO Console (9001) trên máy bạn qua SSH."
-  value       = "ssh -i ~/.ssh/smbp_ec2 -N -L 8070:localhost:8070 -L 8025:localhost:8025 -L 8080:localhost:8080 -L 9001:localhost:9001 ubuntu@${aws_eip.app.public_ip}"
+output "admin_urls" {
+  description = "Trang quản trị, đăng nhập user admin (mật khẩu: cat /opt/smbp/admin-password.txt trên server)."
+  value = {
+    eureka   = "http://${aws_eip.app.public_ip}:8070"
+    mailpit  = "http://${aws_eip.app.public_ip}:8025"
+    operate  = "http://${aws_eip.app.public_ip}:8080"
+    kafka_ui = "http://${aws_eip.app.public_ip}:8090"
+    minio    = "http://${aws_eip.app.public_ip}:9001"
+  }
+}
+
+output "admin_password_command" {
+  value = "ssh -i ~/.ssh/smbp_ec2 ubuntu@${aws_eip.app.public_ip} cat /opt/smbp/admin-password.txt"
 }

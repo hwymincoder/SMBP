@@ -6,6 +6,20 @@ cd "$(dirname "$0")"
 
 compose() { docker compose -f compose.prod.yml "$@"; }
 
+echo "==> Tài khoản trang quản trị (user: admin)"
+# Ưu tiên GitHub Secret ADMIN_PASSWORD (workflow ghi vào .env); không có thì sinh ngẫu nhiên MỘT LẦN và giữ
+# trong admin-password.txt. KHÔNG in mật khẩu ra đây vì log GitHub Actions ai có quyền repo cũng đọc được.
+admin_pw=$(sed -n 's/^ADMIN_PASSWORD=//p' .env 2>/dev/null)
+if [ -z "$admin_pw" ]; then
+  if [ ! -s admin-password.txt ]; then
+    (umask 077; openssl rand -hex 12 > admin-password.txt)
+    echo "    Đã sinh mật khẩu mới: xem bằng  cat /opt/smbp/admin-password.txt"
+  fi
+  admin_pw=$(cat admin-password.txt)
+fi
+printf 'admin:%s\n' "$(openssl passwd -apr1 "$admin_pw")" > admin.htpasswd
+chmod 644 admin.htpasswd   # nginx worker cần đọc; file chỉ chứa hash
+
 echo "==> Kéo image mới"
 compose pull --quiet
 

@@ -39,6 +39,18 @@ resource "aws_security_group" "web" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  # Trang quan tri (Eureka, Mailpit, Operate, Kafka UI, MinIO Console), nginx bat dang nhap.
+  dynamic "ingress" {
+    for_each = var.admin_ports
+    content {
+      description = "Admin UI ${ingress.value}"
+      from_port   = ingress.value
+      to_port     = ingress.value
+      protocol    = "tcp"
+      cidr_blocks = var.admin_allowed_cidrs
+    }
+  }
+
   ingress {
     description = "SSH (chi dang nhap bang key)"
     from_port   = 22
