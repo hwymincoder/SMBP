@@ -208,8 +208,12 @@ spec:
             script {
               // Chặn deploy nếu image có lỗ hổng CRITICAL đã có bản vá.
               env.CHANGED_APPS.split(' ').each { app ->
-                sh "trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress ${REGISTRY}-${app}:${env.GIT_COMMIT}"
+                def image = "${REGISTRY}-${app}:${env.GIT_COMMIT}"
+                sh "trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress ${image}"
+                // SBOM (CycloneDX): danh sách mọi thư viện trong image, lưu kèm bản build để tra cứu lỗ hổng sau này
+                sh "trivy image --format cyclonedx --output sbom-${app}.cdx.json --no-progress ${image}"
               }
+              archiveArtifacts artifacts: 'sbom-*.cdx.json', allowEmptyArchive: true
             }
           }
         }

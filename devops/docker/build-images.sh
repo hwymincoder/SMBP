@@ -41,7 +41,10 @@ for dir in "${JAVA_APPS[@]}"; do
   wanted "$(basename "$dir")" || continue
   # Các service build 2 jar: <name>.jar (thư viện cho messaging-e2e) và <name>-exec.jar (chạy được).
   # infra chỉ có 1 jar. Chọn jar chạy được, đặt thành target/app.jar cho Dockerfile.
-  jar=$(ls "$dir"/target/*-exec.jar 2>/dev/null || ls "$dir"/target/*.jar 2>/dev/null | grep -v '/app.jar$' | head -n 1 || true)
+  jar=""
+  for f in "$dir"/target/*-exec.jar "$dir"/target/*.jar; do   # ưu tiên *-exec.jar
+    if [ -f "$f" ] && [ "$(basename "$f")" != app.jar ]; then jar=$f; break; fi
+  done
   [ -n "$jar" ] || { echo "Không thấy jar trong $dir/target - chạy Maven package trước" >&2; exit 1; }
   cp "$jar" "$dir/target/app.jar"
   build "$(basename "$dir")" devops/docker/java-service.Dockerfile "$dir"
