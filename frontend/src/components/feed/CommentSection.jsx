@@ -112,7 +112,7 @@ function CommentItem({ comment, onUpdated, onDeleted }) {
           />
         ) : (
           <div className="flex items-start gap-1">
-            <div className="min-w-0 rounded-[10px] bg-surface-2 px-3 py-2">
+            <div className="min-w-0 rounded-2xl bg-surface-2 px-3.5 py-2">
               <Link to={`/users/${comment.authorId}`} className="block truncate text-xs font-semibold">{profile?.displayName ?? 'Người dùng'}</Link>
               {comment.content && <CommentText content={comment.content} people={people} />}
             </div>
@@ -216,7 +216,7 @@ function CommentSection({ postId, onCountChange }) {
 
   return (
     <div className="flex flex-col gap-3 border-t border-line p-[15px]">
-      {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       {comments.map((comment) => (
         <CommentItem key={comment.id} comment={comment} onUpdated={updateComment} onDeleted={removeComment} />
       ))}

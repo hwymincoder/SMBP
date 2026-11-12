@@ -154,7 +154,7 @@ function CommentForm({ placeholder, autoFocus, initialText = '', initialMentions
         </div>
       </div>
       <ImagePreviews items={picker.images} onRemove={picker.remove} className={cn('mt-2 max-w-60', !onCancel && 'ml-10')} />
-      {message && <p role="alert" className={cn('mt-1 text-xs text-red-400', !onCancel && 'pl-10')}>{message}</p>}
+      {message && <p role="alert" className={cn('mt-1 text-xs text-danger', !onCancel && 'pl-10')}>{message}</p>}
       {onCancel && <button type="button" onClick={onCancel} className="mt-1 pl-3 text-[10px] font-semibold text-muted hover:underline">Hủy</button>}
     </form>
   )

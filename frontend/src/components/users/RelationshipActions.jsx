@@ -61,12 +61,12 @@ function RelationshipActions({ userId, relationship, onChanged, size }) {
         )}
         {status !== 'BLOCKED' && (
           <DropdownMenu.Root>
-            <DropdownMenu.Trigger aria-label="Tùy chọn khác" className="grid size-8 place-items-center rounded-lg bg-white/10 outline-none hover:bg-white/15">
+            <DropdownMenu.Trigger aria-label="Tùy chọn khác" className="grid size-8 place-items-center rounded-lg bg-soft outline-none hover:bg-line">
               <Ellipsis size={16} />
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content align="end" className="z-40 min-w-36 rounded-lg border border-line bg-surface p-1 shadow-xl text-sm">
-                <DropdownMenu.Item onSelect={() => setConfirm('block')} className="cursor-pointer rounded-lg px-3 py-2 text-red-400 outline-none data-highlighted:bg-white/10">
+                <DropdownMenu.Item onSelect={() => setConfirm('block')} className="cursor-pointer rounded-lg px-3 py-2 text-danger outline-none data-highlighted:bg-hover">
                   Chặn
                 </DropdownMenu.Item>
               </DropdownMenu.Content>
@@ -74,7 +74,7 @@ function RelationshipActions({ userId, relationship, onChanged, size }) {
           </DropdownMenu.Root>
         )}
       </div>
-      {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
 
       <ConfirmDialog
         open={confirm === 'unfriend'}

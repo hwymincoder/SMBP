@@ -78,7 +78,7 @@ function Friends() {
     <div className="mx-auto w-full max-w-[860px] px-4 pt-6 pb-24">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Bạn bè</h1>
-        <Link to="/users/search" className="flex h-10 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-semibold hover:bg-white/15">
+        <Link to="/users/search" className="flex h-10 items-center gap-2 rounded-full bg-soft px-4 text-sm font-semibold hover:bg-line">
           <Search size={15} /> Tìm người
         </Link>
       </div>

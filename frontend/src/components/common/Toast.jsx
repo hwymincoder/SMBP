@@ -1,3 +1,4 @@
+import { Info } from 'lucide-react'
 import useToastStore from '@/store/toastSlice'
 
 function Toast() {
@@ -8,7 +9,11 @@ function Toast() {
   }
 
   return (
-    <div role="status" className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-surface-2 px-4 py-3 text-sm font-medium shadow-xl lg:bottom-6">
+    <div
+      role="status"
+      className="pop fixed bottom-24 left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 px-4 py-3 text-sm font-medium animate-in fade-in slide-in-from-bottom-3 lg:bottom-8"
+    >
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-soft text-brand"><Info size={15} /></span>
       {message}
     </div>
   )

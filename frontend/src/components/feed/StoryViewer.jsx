@@ -16,7 +16,7 @@ function StoryViewer({ group, profile, isOwner, onDelete, onClose }) {
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/90" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 aspect-9/16 h-[min(90vh,720px)] max-w-[calc(100vw-16px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[10px] bg-app">
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 aspect-9/16 h-[min(90vh,720px)] max-w-[calc(100vw-16px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl bg-black text-white">
           <Dialog.Title className="sr-only">Tin của {profile?.displayName ?? 'người dùng'}</Dialog.Title>
           <Dialog.Description className="sr-only">{story.caption ?? 'Tin dạng ảnh'}</Dialog.Description>
           <img src={story.media?.url} alt={story.caption ?? ''} className="size-full object-contain" />
@@ -30,11 +30,11 @@ function StoryViewer({ group, profile, isOwner, onDelete, onClose }) {
               </p>
             </div>
             {isOwner && (
-              <button type="button" aria-label="Xóa tin" onClick={() => onDelete(story.storyId)} className="rounded-full p-2 hover:bg-white/10">
+              <button type="button" aria-label="Xóa tin" onClick={() => onDelete(story.storyId)} className="rounded-full p-2 hover:bg-hover">
                 <Trash2 size={18} />
               </button>
             )}
-            <Dialog.Close aria-label="Đóng" className="rounded-full p-2 hover:bg-white/10"><X size={18} /></Dialog.Close>
+            <Dialog.Close aria-label="Đóng" className="rounded-full p-2 hover:bg-hover"><X size={18} /></Dialog.Close>
           </div>
 
           {story.caption && <p className="absolute inset-x-0 bottom-0 bg-black/60 p-3 text-center text-sm">{story.caption}</p>}

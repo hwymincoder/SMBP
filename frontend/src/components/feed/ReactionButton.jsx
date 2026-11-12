@@ -67,8 +67,8 @@ function ReactionButton({ targetType, targetId, summary, onChange, compact = fal
           aria-pressed={Boolean(current)}
           onClick={() => choose(summary.viewerReaction ?? 'LIKE')}
           className={cn(
-            'flex h-10 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors hover:bg-white/5',
-            current ? 'text-brand' : 'text-ink',
+            'flex h-10 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold transition-colors hover:bg-hover',
+            current ? 'text-brand' : 'text-muted hover:text-ink',
           )}
         >
           {current ? <span className="text-base">{current.emoji}</span> : <ThumbsUp size={16} />}

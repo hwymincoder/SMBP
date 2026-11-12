@@ -10,7 +10,7 @@ function UserAvatar({ name, src, size = 40, className }) {
   return (
     <span
       style={{ ...style, fontSize: size * 0.4 }}
-      className={cn('grid shrink-0 place-items-center rounded-full bg-white/10 font-semibold text-ink', className)}
+      className={cn('grid shrink-0 place-items-center rounded-full bg-soft font-semibold text-ink', className)}
     >
       {name?.charAt(0)?.toUpperCase() ?? '?'}
     </span>

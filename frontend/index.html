@@ -3,8 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1b74e4" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>SMBP</title>
+    <script>
+      // Đặt theme trước khi vẽ trang để không nháy sáng/tối (logic đầy đủ ở src/store/themeSlice.js).
+      (function () {
+        var theme = null
+        try { theme = localStorage.getItem('smbp-theme') } catch (e) {}
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        }
+        document.documentElement.dataset.theme = theme
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

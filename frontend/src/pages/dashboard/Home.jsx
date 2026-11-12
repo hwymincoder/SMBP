@@ -1,4 +1,5 @@
-import { Fragment, useCallback, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Loader2, RefreshCw, SquarePen } from 'lucide-react'
 import StatusMessage from '@/components/common/StatusMessage'
 import PostCard from '@/components/feed/PostCard'
@@ -50,6 +51,15 @@ function Home() {
     composerInput.current?.focus({ preventScroll: true })
   }
 
+  // Nút "Tạo bài viết" trên header trỏ về /?compose: mở sẵn ô soạn bài rồi bỏ tham số khỏi URL.
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    if (params.has('compose')) {
+      focusComposer()
+      setParams({}, { replace: true })
+    }
+  }, [params, setParams])
+
   const finished = !feed.loading && !feed.error && !feed.hasMore && !feed.loadingMore && !feed.moreError && visible.length > 0
 
   return (
@@ -96,7 +106,7 @@ function Home() {
 
       {feed.moreError && (
         <div role="alert" className="card flex items-center justify-between gap-3 px-4 py-3 text-sm">
-          <span className="text-red-400">{feed.moreError}</span>
+          <span className="text-danger">{feed.moreError}</span>
           <Button size="sm" variant="secondary" onClick={feed.loadMore}>Thử lại</Button>
         </div>
       )}
@@ -114,7 +124,7 @@ function Home() {
         type="button"
         aria-label="Tạo bài viết"
         onClick={focusComposer}
-        className="fixed right-5 bottom-[72px] z-10 lg:right-[30px] lg:bottom-[28px] grid size-[60px] place-items-center rounded-full bg-brand shadow-lg transition-colors hover:bg-brand/85"
+        className="fixed right-5 bottom-[84px] z-10 grid size-14 place-items-center rounded-full bg-brand text-white shadow-lg transition-[background-color,transform] hover:bg-brand-hover active:scale-95 lg:right-8 lg:bottom-8 xl:hidden"
       >
         <SquarePen size={24} />
       </button>

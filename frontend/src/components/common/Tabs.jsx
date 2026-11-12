@@ -11,7 +11,7 @@ function Tabs({ tabs, active, onChange }) {
           aria-selected={active === tab.value}
           onClick={() => onChange(tab.value)}
           className={cn(
-            'relative flex h-full min-w-[110px] flex-1 items-center justify-center gap-2 px-3 text-sm font-medium transition-colors hover:text-white sm:text-base',
+            'relative flex h-full min-w-[110px] flex-1 items-center justify-center gap-2 px-3 text-sm font-medium transition-colors hover:text-ink sm:text-base',
             active === tab.value
               ? 'text-brand after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-brand hover:text-brand'
               : 'text-ink',

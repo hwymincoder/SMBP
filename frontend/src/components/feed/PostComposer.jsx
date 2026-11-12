@@ -12,7 +12,7 @@ import { getErrorMessage } from '@/utils/apiError'
 import { MAX_POST_IMAGES } from '@/utils/media'
 import ImagePreviews from './ImagePreviews'
 
-const actionClass = 'flex h-9 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-muted transition-colors hover:bg-hover'
+const actionClass = 'flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-muted transition-colors hover:bg-hover hover:text-ink'
 
 function PostComposer({ inputRef, onCreated }) {
   const user = useAuthStore((s) => s.user)
@@ -52,9 +52,9 @@ function PostComposer({ inputRef, onCreated }) {
   }
 
   return (
-    <form onSubmit={submit} className="overflow-hidden card">
+    <form onSubmit={submit} className="card overflow-hidden">
       <div className="flex items-start gap-3 p-4 pb-3">
-        <UserAvatar name={user?.displayName} src={user?.avatarUrl} />
+        <UserAvatar name={user?.displayName} src={user?.avatarUrl} size={44} />
         <textarea
           ref={inputRef}
           value={content}
@@ -64,27 +64,27 @@ function PostComposer({ inputRef, onCreated }) {
           disabled={submitting}
           aria-label="Nội dung bài viết"
           placeholder={`Bạn đang nghĩ gì, ${user?.displayName ?? ''}?`}
-          className="field-sizing-content max-h-60 min-h-10 flex-1 resize-none rounded-[20px] bg-surface-2 px-4 py-[9px] leading-[22px] text-ink outline-none transition-colors placeholder:text-muted hover:bg-white/15 disabled:opacity-60"
+          className="field-sizing-content max-h-60 min-h-11 flex-1 resize-none rounded-2xl bg-surface-2 px-4 py-[11px] text-[15px] leading-[22px] text-ink outline-none transition-colors placeholder:text-muted hover:bg-hover focus:bg-surface-2 disabled:opacity-60"
         />
       </div>
 
       <ImagePreviews items={images} onRemove={picker.remove} className="px-4 pb-3" />
 
-      {message && <p role="alert" className="px-4 pb-3 text-xs text-red-400">{message}</p>}
+      {message && <p role="alert" className="px-4 pb-3 text-xs text-danger">{message}</p>}
 
-      <div className="mx-4 flex flex-wrap items-center gap-1 border-t border-line py-2">
+      <div className="mx-3 flex flex-wrap items-center gap-1 border-t border-line py-2">
         <button type="button" onClick={() => comingSoon('Phát trực tiếp')} className={actionClass}>
-          <Video size={20} className="text-red-500" /> <span className="hidden sm:inline">Trực tiếp</span>
+          <Video size={19} className="text-rose-500" /> <span className="hidden sm:inline">Trực tiếp</span>
         </button>
         <button type="button" onClick={() => fileInput.current?.click()} className={actionClass}>
-          <ImageIcon size={20} className="text-green-500" /> <span className="hidden sm:inline">Ảnh/video</span>
+          <ImageIcon size={19} className="text-emerald-500" /> <span className="hidden sm:inline">Ảnh/video</span>
         </button>
         <button type="button" onClick={() => comingSoon('Cảm xúc/hoạt động')} className={actionClass}>
-          <Smile size={20} className="text-yellow-400" /> <span className="hidden sm:inline">Cảm xúc</span>
+          <Smile size={19} className="text-amber-500" /> <span className="hidden sm:inline">Cảm xúc</span>
         </button>
         <input ref={fileInput} type="file" multiple accept="image/jpeg,image/png,image/webp" className="hidden" onChange={picker.pick} aria-label="Chọn ảnh" />
         <VisibilitySelect value={visibility} onChange={setVisibility} className="ml-auto" />
-        <Button type="submit" size="sm" disabled={!canSubmit}>{submitting ? 'Đang đăng...' : 'Đăng'}</Button>
+        <Button type="submit" size="sm" className="h-9 px-4" disabled={!canSubmit}>{submitting ? 'Đang đăng...' : 'Đăng'}</Button>
       </div>
     </form>
   )

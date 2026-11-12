@@ -32,7 +32,7 @@ function PostView({ postId }) {
 
   return (
     <>
-      <button type="button" onClick={() => navigate(-1)} className="flex items-center gap-2 self-start text-sm font-semibold text-muted hover:text-white">
+      <button type="button" onClick={() => navigate(-1)} className="flex items-center gap-2 self-start text-sm font-semibold text-muted hover:text-ink">
         <ArrowLeft size={16} /> Quay lại
       </button>
       <StatusMessage loading={loading} error={error} />

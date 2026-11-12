@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Mail, LockKeyhole, UserRound } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import * as authApi from '@/api/authApi'
 import FormField from '@/components/common/FormField'
@@ -36,11 +37,11 @@ function Register() {
       footer={<>Đã có tài khoản? <Link to="/login" className="font-semibold text-brand hover:underline">Đăng nhập</Link></>}
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <FormField label="Tên hiển thị" id="displayName" autoComplete="name" required value={form.displayName} onChange={change} />
-        <FormField label="Email" id="email" type="email" autoComplete="email" required value={form.email} onChange={change} />
-        <FormField label="Mật khẩu" id="password" type="password" autoComplete="new-password" required value={form.password} onChange={change} />
-        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-        <Button type="submit" disabled={loading}>{loading ? 'Đang tạo...' : 'Đăng ký'}</Button>
+        <FormField label="Tên hiển thị" id="displayName" icon={UserRound} placeholder="Tên mọi người sẽ thấy" autoComplete="name" required value={form.displayName} onChange={change} />
+        <FormField label="Email" id="email" icon={Mail} placeholder="ban@vidu.com" type="email" autoComplete="email" required value={form.email} onChange={change} />
+        <FormField label="Mật khẩu" id="password" icon={LockKeyhole} placeholder="Ít nhất 8 ký tự" minLength={8} type="password" autoComplete="new-password" required value={form.password} onChange={change} />
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        <Button type="submit" size="lg" disabled={loading}>{loading ? 'Đang tạo...' : 'Đăng ký'}</Button>
       </form>
     </AuthLayout>
   )

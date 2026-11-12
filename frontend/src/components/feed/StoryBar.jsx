@@ -4,7 +4,6 @@ import * as storyApi from '@/api/storyApi'
 import useAuthStore from '@/store/authSlice'
 import useProfileStore from '@/store/profileSlice'
 import UserAvatar from '@/components/common/UserAvatar'
-import { comingSoon } from '@/store/toastSlice'
 import { getErrorMessage } from '@/utils/apiError'
 import { validateImage } from '@/utils/media'
 import StoryCreateDialog from './StoryCreateDialog'
@@ -94,29 +93,23 @@ function StoryBar() {
 
   return (
     <section className="card">
-      <div className="flex h-12 border-b border-line text-sm font-semibold">
-        <span className="relative grid h-full flex-1 place-items-center text-brand after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-t after:bg-brand">Tin</span>
-        <button type="button" onClick={() => comingSoon('Thước phim')} className="grid flex-1 place-items-center text-muted transition-colors hover:bg-hover">Thước phim</button>
-        <button type="button" onClick={() => comingSoon('Phòng họp mặt')} className="grid flex-1 place-items-center text-muted transition-colors hover:bg-hover">Phòng họp mặt</button>
-      </div>
-
-      <div className="scroll-thin flex gap-2 overflow-x-auto p-4">
+      <div className="scroll-thin flex gap-3 overflow-x-auto p-4">
         <button
           type="button"
           onClick={() => fileInput.current?.click()}
-          className="relative h-[200px] w-[112px] shrink-0 overflow-hidden rounded-xl bg-surface-2 text-left"
+          className="group relative h-[200px] w-[116px] shrink-0 overflow-hidden rounded-xl border border-line bg-surface-2 text-left outline-none transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-brand"
         >
           {user?.avatarUrl ? (
-            <img src={user.avatarUrl} alt="" className="absolute inset-x-0 top-0 h-[155px] w-full object-cover" />
+            <img src={user.avatarUrl} alt="" className="absolute inset-x-0 top-0 h-[150px] w-full object-cover transition-transform duration-300 group-hover:scale-105" />
           ) : (
-            <span className="absolute inset-x-0 top-0 grid h-[155px] place-items-center text-4xl font-semibold text-muted">
+            <span className="bg-brand absolute inset-x-0 top-0 grid h-[150px] place-items-center text-4xl font-bold text-white/90">
               {user?.displayName?.charAt(0)?.toUpperCase()}
             </span>
           )}
-          <span className="absolute inset-x-0 bottom-0 grid h-[45px] place-items-center bg-surface pt-3 text-xs font-semibold">
+          <span className="absolute inset-x-0 bottom-0 grid h-[50px] place-items-center bg-surface pt-3 text-xs font-semibold">
             Tạo tin
           </span>
-          <span className="absolute bottom-[30px] left-[41px] grid size-[30px] place-items-center rounded-full bg-brand ring-4 ring-surface">
+          <span className="absolute bottom-[34px] left-[42px] grid size-8 place-items-center rounded-full bg-brand text-white ring-4 ring-surface">
             <Plus size={16} />
           </span>
         </button>
@@ -130,18 +123,18 @@ function StoryBar() {
               key={group.authorId}
               type="button"
               onClick={() => setViewing(group)}
-              className="group relative h-[200px] w-[112px] shrink-0 overflow-hidden rounded-xl text-left"
+              className="group relative h-[200px] w-[116px] shrink-0 overflow-hidden rounded-xl text-left text-white outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <img src={cover.media?.url} alt="" className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-105" />
               <span className="absolute inset-0 bg-linear-to-b from-black/30 via-transparent to-black/75" />
-              <UserAvatar name={profile?.displayName} src={profile?.avatarUrl} size={36} className="absolute top-2 left-2 ring-3 ring-brand" />
+              <UserAvatar name={profile?.displayName} src={profile?.avatarUrl} size={36} className="absolute top-2.5 left-2.5 ring-[3px] ring-brand ring-offset-2 ring-offset-black/30" />
               <span className="absolute inset-x-2 bottom-2 line-clamp-2 text-xs font-semibold">{profile?.displayName ?? 'Người dùng'}</span>
             </button>
           )
         })}
       </div>
 
-      {error && <p role="alert" className="px-5 pb-4 text-xs text-red-400">{error}</p>}
+      {error && <p role="alert" className="px-5 pb-4 text-xs text-danger">{error}</p>}
 
       {draft && <StoryCreateDialog draft={draft} onCreated={finishDraft} onClose={closeDraft} />}
 

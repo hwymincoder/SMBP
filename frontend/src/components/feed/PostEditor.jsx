@@ -58,7 +58,7 @@ function PostEditor({ post, onSaved, onCancel }) {
         onRemove={(item) => (item.file ? picker.remove(item) : setKept(kept.filter((image) => image !== item)))}
         className="mt-2"
       />
-      {message && <p role="alert" className="mt-2 text-xs text-red-400">{message}</p>}
+      {message && <p role="alert" className="mt-2 text-xs text-danger">{message}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => fileInput.current?.click()} className="flex h-8 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-muted transition-colors hover:bg-hover">
           <ImageIcon size={18} className="text-green-500" /> Thêm ảnh
