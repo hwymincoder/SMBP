@@ -4,7 +4,9 @@ name: Deploy to EC2
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - feat/post-service-openfeign   # deploy thử từ nhánh này trước khi merge; bỏ dòng này sau khi merge
   workflow_dispatch:   # chạy tay từ tab Actions
 
 # Không cho 2 lần deploy chạy chồng lên nhau; lần sau chờ lần trước xong.
