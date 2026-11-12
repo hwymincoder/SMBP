@@ -145,13 +145,29 @@ docker compose -f compose.prod.yml restart user-service   # khởi động lại
 ./deploy.sh                                               # chạy lại deploy với image hiện tại
 ```
 
-Xem các trang quản trị (không mở ra Internet) qua **SSH tunnel**. Lệnh in sẵn ở output `ssh_tunnel_command` của Terraform:
+### Trang quản trị
+
+Mỗi trang một cổng trên IP public, nginx bắt đăng nhập user **`admin`**. Lần deploy đầu, server tự sinh mật khẩu (hoặc dùng GitHub Secret `ADMIN_PASSWORD` nếu có). Xem mật khẩu:
 
 ```bash
-ssh -i ~/.ssh/smbp_ec2 -N -L 8070:localhost:8070 -L 8025:localhost:8025 -L 8080:localhost:8080 -L 9001:localhost:9001 ubuntu@<public_ip>
+ssh -i ~/.ssh/smbp_ec2 ubuntu@<public_ip> cat /opt/smbp/admin-password.txt
 ```
 
-Rồi mở trên máy bạn: Eureka http://localhost:8070 · Mailpit (email OTP) http://localhost:8025 · Operate http://localhost:8080 · MinIO Console http://localhost:9001.
+| UI | Địa chỉ | Đăng nhập thêm bên trong |
+|---|---|---|
+| Eureka | `http://<public_ip>:8070` | |
+| Mailpit (email OTP) | `http://<public_ip>:8025` | |
+| Camunda Operate | `http://<public_ip>:8080` | `demo` / `CAMUNDA_ADMIN_PASSWORD` (mặc định `demo`) |
+| Kafka UI | `http://<public_ip>:8090` | |
+| MinIO Console | `http://<public_ip>:9001` | `smbpminio` / `MINIO_SECRET_KEY` |
+
+Muốn chỉ IP của bạn vào được: `terraform apply -var 'admin_allowed_cidrs=["<IP của bạn>/32"]'`.
+
+### Database
+
+Postgres **không** mở ra Internet, chỉ nghe `127.0.0.1:5432` trong server. Kết nối bằng DataGrip/DBeaver qua SSH tunnel:
+SSH host `<public_ip>`, user `ubuntu`, key `~/.ssh/smbp_ec2`; DB host `localhost:5432`, user `smbp`, mật khẩu là secret `DB_PASSWORD`
+(`ssh ... "grep DB_PASSWORD /opt/smbp/.env"`), database `userdb` / `postdb` / `frienddb` / ...
 
 | Triệu chứng | Nguyên nhân / cách xử lý |
 |---|---|
