@@ -58,6 +58,12 @@
             <artifactId>spring-boot-starter-kafka</artifactId>
         </dependency>
 
+        <!-- Redis Pub/Sub: phát thông báo realtime tới MỌI instance khi chạy nhiều pod (notification.realtime.redis-fanout). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+
         <!-- Gửi email OTP xác minh (dev: Mailpit trong docker/compose.messaging.yml). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -113,6 +119,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Redis thật trong Docker cho test phát thông báo giữa nhiều instance. -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
             <scope>test</scope>
         </dependency>
 

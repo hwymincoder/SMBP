@@ -52,6 +52,11 @@ spring:
 clients:
   friend-service-url: http://localhost:${FRIEND_SERVICE_PORT:8003}
 
+jwt:
+  # Khoá RSA ký access token, dạng PEM PKCS#8. Để trống = sinh khoá tạm mỗi lần khởi động (chỉ hợp khi chạy 1 instance).
+  # Kubernetes: lấy từ AWS SSM /smbp/jwt-signing-key qua External Secrets (biến JWT_SIGNING_KEY_PEM).
+  signing-key-pem: ${JWT_SIGNING_KEY_PEM:}
+
 media:
   endpoint: ${MINIO_ENDPOINT:http://localhost:${MINIO_PORT:9000}}
   access-key: ${MINIO_ACCESS_KEY:smbpminio}
