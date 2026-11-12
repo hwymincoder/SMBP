@@ -39,6 +39,22 @@ resource "aws_security_group" "web" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  ingress {
+    description = "HTTPS"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    description = "HTTPS qua HTTP/3 (QUIC)"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "udp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
   # Trang quan tri (Eureka, Mailpit, Operate, Kafka UI, MinIO Console), nginx bat dang nhap.
   dynamic "ingress" {
     for_each = var.admin_ports

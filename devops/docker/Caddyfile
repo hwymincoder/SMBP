@@ -1,0 +1,44 @@
+# Cổng vào HTTPS. Caddy tự xin và tự gia hạn chứng chỉ Let's Encrypt cho SITE_DOMAIN,
+# rồi chuyển tiếp vào nginx (service "web") trong network nội bộ.
+#
+# SITE_DOMAIN mặc định là <ip-gạch-ngang>.sslip.io: DNS miễn phí, tự trỏ về IP (workflow tự tính).
+# Có tên miền riêng thì trỏ bản ghi A về IP server rồi đặt GitHub Secret SITE_DOMAIN.
+
+(proxy) {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy {args[0]} {
+		header_up X-Forwarded-Proto https
+	}
+}
+
+# Web chính: http://... tự chuyển sang https://...
+{$SITE_DOMAIN} {
+	import proxy web:80
+}
+
+# Trang quản trị: cùng chứng chỉ, mỗi trang một cổng. Đăng nhập admin vẫn do nginx kiểm tra.
+{$SITE_DOMAIN}:8070 {
+	import proxy web:8070
+}
+
+{$SITE_DOMAIN}:8025 {
+	import proxy web:8025
+}
+
+{$SITE_DOMAIN}:8080 {
+	import proxy web:8080
+}
+
+{$SITE_DOMAIN}:8090 {
+	import proxy web:8090
+}
+
+{$SITE_DOMAIN}:9001 {
+	import proxy web:9001
+}
+
+# Ai gõ thẳng IP (http://54.x.x.x) thì chuyển về tên miền HTTPS.
+http:// {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}

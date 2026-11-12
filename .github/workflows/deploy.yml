@@ -93,12 +93,17 @@ jobs:
           SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          SITE_DOMAIN: ${{ secrets.SITE_DOMAIN }}
         run: |
+          # Không có tên miền riêng: dùng <ip-gạch-ngang>.sslip.io (DNS miễn phí, tự trỏ về IP) để có HTTPS.
+          echo "SITE_DOMAIN=${SITE_DOMAIN:-${EC2_HOST//./-}.sslip.io}" >> "$GITHUB_ENV"
           test -n "$DB_PASSWORD" || { echo "Thiếu secret DB_PASSWORD"; exit 1; }
           test -n "$MINIO_SECRET_KEY" || { echo "Thiếu secret MINIO_SECRET_KEY"; exit 1; }
           {
             echo "IMAGE_PREFIX=$IMAGE_PREFIX"
             echo "IMAGE_TAG=$IMAGE_TAG"
+            echo "SITE_DOMAIN=${SITE_DOMAIN:-${EC2_HOST//./-}.sslip.io}"
             echo "DB_PASSWORD=$DB_PASSWORD"
             echo "MINIO_SECRET_KEY=$MINIO_SECRET_KEY"
             [ -n "$CAMUNDA_ADMIN_PASSWORD" ] && echo "CAMUNDA_ADMIN_PASSWORD=$CAMUNDA_ADMIN_PASSWORD"
@@ -119,7 +124,7 @@ jobs:
         env:
           HOST: ${{ secrets.EC2_HOST }}
         run: |
-          scp -q devops/docker/compose.prod.yml devops/docker/nginx.conf devops/docker/admin.conf \
+          scp -q devops/docker/compose.prod.yml devops/docker/Caddyfile devops/docker/nginx.conf devops/docker/admin.conf \
             devops/docker/admin-common.conf devops/docker/admin-proxy.conf devops/docker/deploy.sh ubuntu@$HOST:/opt/smbp/
           scp -q deploy.env ubuntu@$HOST:/opt/smbp/.env
           scp -q -r docker/initdb ubuntu@$HOST:/opt/smbp/
@@ -136,7 +141,10 @@ jobs:
           ssh ubuntu@$HOST 'docker logout ghcr.io' || true
 
       - name: Kiểm tra từ Internet
-        env:
-          HOST: ${{ secrets.EC2_HOST }}
         run: |
-          curl -fsS -o /dev/null "http://$HOST/" && echo "Frontend OK: http://$HOST"
+          # Lần đầu Caddy cần vài giây xin chứng chỉ: thử lại tối đa 1 phút.
+          for i in 1 2 3 4 5 6; do
+            curl -fsS -o /dev/null "https://$SITE_DOMAIN/" && { echo "Frontend OK: https://$SITE_DOMAIN"; exit 0; }
+            sleep 10
+          done
+          echo "Không truy cập được https://$SITE_DOMAIN" >&2; exit 1
