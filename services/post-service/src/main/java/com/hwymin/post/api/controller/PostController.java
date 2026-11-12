@@ -28,55 +28,56 @@ import java.util.UUID;
 @RequestMapping("/api/v1/posts")
 class PostController {
 
-	private final CreatePostUseCase createPost;
-	private final UpdatePostUseCase updatePost;
-	private final DeletePostUseCase deletePost;
-	private final ReadPostsUseCase readPosts;
+		private final CreatePostUseCase createPost;
+		private final UpdatePostUseCase updatePost;
+		private final DeletePostUseCase deletePost;
+		private final ReadPostsUseCase readPosts;
 
-	PostController(CreatePostUseCase createPost, UpdatePostUseCase updatePost, DeletePostUseCase deletePost,
-			ReadPostsUseCase readPosts) {
-		this.createPost = createPost;
-		this.updatePost = updatePost;
-		this.deletePost = deletePost;
-		this.readPosts = readPosts;
-	}
+		PostController(CreatePostUseCase createPost, UpdatePostUseCase updatePost, DeletePostUseCase deletePost,
+				ReadPostsUseCase readPosts) {
+			this.createPost = createPost;
+			this.updatePost = updatePost;
+			this.deletePost = deletePost;
+			this.readPosts = readPosts;
+		}
 
-	@PostMapping
-	@ResponseStatus(HttpStatus.CREATED)
-	PostResponse create(@AuthenticationPrincipal Jwt jwt, @RequestBody CreatePostRequest request) {
-		return PostResponse.of(createPost.create(CurrentUser.of(jwt), request.content(), request.visibility(),
-				request.mediaIds()));
-	}
+		@PostMapping
+		@ResponseStatus(HttpStatus.CREATED)
+		PostResponse create(@AuthenticationPrincipal Jwt jwt, @RequestBody CreatePostRequest request) {
+			return PostResponse.of(createPost.create(CurrentUser.of(jwt), request.content(), request.visibility(),
+					request.mediaIds()));
+		}
 
-	@GetMapping
-	PostPageResponse byAuthor(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID authorId,
-			@RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int limit) {
-		CurrentUser.requireLimit(limit);
-		return PostPageResponse.of(readPosts.byAuthor(authorId, CurrentUser.of(jwt), CurrentUser.blankToNull(cursor), limit));
-	}
+		@GetMapping
+		PostPageResponse byAuthor(@AuthenticationPrincipal Jwt jwt, @RequestParam UUID authorId,
+				@RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int limit) {
+			CurrentUser.requireLimit(limit);
+			return PostPageResponse
+					.of(readPosts.byAuthor(authorId, CurrentUser.of(jwt), CurrentUser.blankToNull(cursor), limit));
+		}
 
-	@GetMapping("/feed")
-	PostPageResponse fallbackFeed(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String cursor,
-			@RequestParam(defaultValue = "20") int limit) {
-		CurrentUser.requireLimit(limit);
-		return PostPageResponse.of(readPosts.friendsFeed(CurrentUser.of(jwt), CurrentUser.blankToNull(cursor), limit));
-	}
+		@GetMapping("/feed")
+		PostPageResponse fallbackFeed(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String cursor,
+				@RequestParam(defaultValue = "20") int limit) {
+			CurrentUser.requireLimit(limit);
+			return PostPageResponse.of(readPosts.friendsFeed(CurrentUser.of(jwt), CurrentUser.blankToNull(cursor), limit));
+		}
 
-	@GetMapping("/{postId}")
-	PostResponse detail(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID postId) {
-		return PostResponse.of(readPosts.detail(postId, CurrentUser.of(jwt)));
-	}
+		@GetMapping("/{postId}")
+		PostResponse detail(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID postId) {
+			return PostResponse.of(readPosts.detail(postId, CurrentUser.of(jwt)));
+		}
 
-	@PutMapping("/{postId}")
-	PostResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID postId,
-			@RequestBody UpdatePostRequest request) {
-		return PostResponse.of(updatePost.update(postId, CurrentUser.of(jwt), request.content(), request.visibility(),
-				request.mediaIds()));
-	}
+		@PutMapping("/{postId}")
+		PostResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID postId,
+				@RequestBody UpdatePostRequest request) {
+			return PostResponse.of(updatePost.update(postId, CurrentUser.of(jwt), request.content(), request.visibility(),
+					request.mediaIds()));
+		}
 
-	@DeleteMapping("/{postId}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID postId) {
-		deletePost.delete(postId, CurrentUser.of(jwt));
-	}
+		@DeleteMapping("/{postId}")
+		@ResponseStatus(HttpStatus.NO_CONTENT)
+		void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID postId) {
+			deletePost.delete(postId, CurrentUser.of(jwt));
+		}
 }

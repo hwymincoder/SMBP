@@ -5,10 +5,10 @@ import java.util.UUID;
 
 public interface RelationshipPort {
 
-	record Relationship(boolean friends, boolean blocked) {
-	}
+		record Relationship(boolean friends, boolean blocked) {
+		}
 
-	Relationship between(UUID userId, UUID otherId);
+		Relationship between(UUID userId, UUID otherId);
 
-	List<UUID> friendIds(UUID userId);
+		List<UUID> friendIds(UUID userId);
 }

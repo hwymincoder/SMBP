@@ -19,11 +19,11 @@ import org.springframework.context.annotation.Import;
 @Import(FriendServiceClient.class)
 class FriendFeignTestApplication {
 
-	/** Properties shared by both test classes: no config-server, no Eureka registration. */
-	static final String[] COMMON_PROPERTIES = {
-			"spring.cloud.config.enabled=false",
-			"spring.config.import=",
-			"eureka.client.enabled=false",
-			"spring.main.web-application-type=none",
-			"spring.cloud.openfeign.client.config.friend-service.read-timeout=500" };
+		/** Properties shared by both test classes: no config-server, no Eureka registration. */
+		static final String[] COMMON_PROPERTIES = {
+				"spring.cloud.config.enabled=false",
+				"spring.config.import=",
+				"eureka.client.enabled=false",
+				"spring.main.web-application-type=none",
+				"spring.cloud.openfeign.client.config.friend-service.read-timeout=500" };
 }

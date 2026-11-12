@@ -12,9 +12,9 @@ import java.util.UUID;
 
 public interface StoryRepository extends JpaRepository<Story, UUID> {
 
-	@Query("""
-			select s from Story s
-			where s.authorId in :authorIds and s.deletedAt is null and s.expiresAt > :now
-			order by s.createdAt desc""")
-	List<Story> findActive(@Param("authorIds") Collection<UUID> authorIds, @Param("now") Instant now);
+		@Query("""
+				select s from Story s
+				where s.authorId in :authorIds and s.deletedAt is null and s.expiresAt > :now
+				order by s.createdAt desc""")
+		List<Story> findActive(@Param("authorIds") Collection<UUID> authorIds, @Param("now") Instant now);
 }

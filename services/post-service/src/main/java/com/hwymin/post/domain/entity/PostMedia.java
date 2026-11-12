@@ -14,45 +14,45 @@ import java.util.UUID;
 @Table(name = "post_media")
 public class PostMedia {
 
-	@Id
-	@GeneratedValue(strategy = GenerationType.UUID)
-	private UUID id;
+		@Id
+		@GeneratedValue(strategy = GenerationType.UUID)
+		private UUID id;
 
-	@Column(name = "post_id", nullable = false)
-	private UUID postId;
+		@Column(name = "post_id", nullable = false)
+		private UUID postId;
 
-	@Column(name = "media_id", nullable = false)
-	private UUID mediaId;
+		@Column(name = "media_id", nullable = false)
+		private UUID mediaId;
 
-	@Column(name = "media_type", nullable = false)
-	private String mediaType;
+		@Column(name = "media_type", nullable = false)
+		private String mediaType;
 
-	@Column(name = "display_order", nullable = false)
-	private short displayOrder;
+		@Column(name = "display_order", nullable = false)
+		private short displayOrder;
 
-	@Column(name = "created_at", nullable = false)
-	private Instant createdAt;
+		@Column(name = "created_at", nullable = false)
+		private Instant createdAt;
 
-	protected PostMedia() {
-	}
+		protected PostMedia() {
+		}
 
-	public PostMedia(UUID postId, UUID mediaId, String mediaType, short displayOrder) {
-		this.postId = postId;
-		this.mediaId = mediaId;
-		this.mediaType = mediaType;
-		this.displayOrder = displayOrder;
-		this.createdAt = Instant.now();
-	}
+		public PostMedia(UUID postId, UUID mediaId, String mediaType, short displayOrder) {
+			this.postId = postId;
+			this.mediaId = mediaId;
+			this.mediaType = mediaType;
+			this.displayOrder = displayOrder;
+			this.createdAt = Instant.now();
+		}
 
-	public UUID getPostId() {
-		return postId;
-	}
+		public UUID getPostId() {
+			return postId;
+		}
 
-	public UUID getMediaId() {
-		return mediaId;
-	}
+		public UUID getMediaId() {
+			return mediaId;
+		}
 
-	public short getDisplayOrder() {
-		return displayOrder;
-	}
+		public short getDisplayOrder() {
+			return displayOrder;
+		}
 }

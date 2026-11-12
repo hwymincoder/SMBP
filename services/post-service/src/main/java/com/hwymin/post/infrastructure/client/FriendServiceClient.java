@@ -17,41 +17,41 @@ import java.util.UUID;
 @Component
 class FriendServiceClient implements RelationshipPort {
 
-	private static final String DEPENDENCY = "friend-service";
+		private static final String DEPENDENCY = "friend-service";
 
-	private final FriendFeignClient friends;
+		private final FriendFeignClient friends;
 
-	FriendServiceClient(FriendFeignClient friends) {
-		this.friends = friends;
-	}
+		FriendServiceClient(FriendFeignClient friends) {
+			this.friends = friends;
+		}
 
-	@Override
-	public Relationship between(UUID userId, UUID otherId) {
-		Relationship relationship;
-		try {
-			relationship = friends.relationship(userId, otherId);
+		@Override
+		public Relationship between(UUID userId, UUID otherId) {
+			Relationship relationship;
+			try {
+				relationship = friends.relationship(userId, otherId);
+			}
+			catch (FeignException ex) {
+				throw ServiceException.unavailable(DEPENDENCY);
+			}
+			if (relationship == null) {
+				throw ServiceException.unavailable(DEPENDENCY);
+			}
+			return relationship;
 		}
-		catch (FeignException ex) {
-			throw ServiceException.unavailable(DEPENDENCY);
-		}
-		if (relationship == null) {
-			throw ServiceException.unavailable(DEPENDENCY);
-		}
-		return relationship;
-	}
 
-	@Override
-	public List<UUID> friendIds(UUID userId) {
-		FriendFeignClient.FriendIds body;
-		try {
-			body = friends.friendIds(userId);
+		@Override
+		public List<UUID> friendIds(UUID userId) {
+			FriendFeignClient.FriendIds body;
+			try {
+				body = friends.friendIds(userId);
+			}
+			catch (FeignException ex) {
+				throw ServiceException.unavailable(DEPENDENCY);
+			}
+			if (body == null || body.friendIds() == null) {
+				throw ServiceException.unavailable(DEPENDENCY);
+			}
+			return body.friendIds();
 		}
-		catch (FeignException ex) {
-			throw ServiceException.unavailable(DEPENDENCY);
-		}
-		if (body == null || body.friendIds() == null) {
-			throw ServiceException.unavailable(DEPENDENCY);
-		}
-		return body.friendIds();
-	}
-}
+ }

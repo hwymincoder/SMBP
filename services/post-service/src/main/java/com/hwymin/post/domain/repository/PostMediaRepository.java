@@ -12,11 +12,11 @@ import java.util.UUID;
 
 public interface PostMediaRepository extends JpaRepository<PostMedia, UUID> {
 
-	List<PostMedia> findByPostIdInOrderByPostIdAscDisplayOrderAsc(Collection<UUID> postIds);
+		List<PostMedia> findByPostIdInOrderByPostIdAscDisplayOrderAsc(Collection<UUID> postIds);
 
-	boolean existsByMediaId(UUID mediaId);
+		boolean existsByMediaId(UUID mediaId);
 
-	@Modifying
-	@Query("delete from PostMedia m where m.postId = :postId")
-	void deleteByPostId(@Param("postId") UUID postId);
+		@Modifying
+		@Query("delete from PostMedia m where m.postId = :postId")
+		void deleteByPostId(@Param("postId") UUID postId);
 }

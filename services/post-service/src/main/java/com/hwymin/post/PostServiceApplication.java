@@ -22,7 +22,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @EnableJpaRepositories(basePackageClasses = { PostRepository.class, OutboxEventRepository.class })
 public class PostServiceApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(PostServiceApplication.class, args);
-	}
+		public static void main(String[] args) {
+			SpringApplication.run(PostServiceApplication.class, args);
+		}
 }

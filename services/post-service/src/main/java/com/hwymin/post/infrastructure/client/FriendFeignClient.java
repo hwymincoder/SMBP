@@ -24,12 +24,12 @@ import java.util.UUID;
 @FeignClient(name = "friend-service", url = "${clients.friend-service-url:}")
 interface FriendFeignClient {
 
-	@GetMapping("/internal/friends/relationship")
-	Relationship relationship(@RequestParam("userId") UUID userId, @RequestParam("otherId") UUID otherId);
+		@GetMapping("/internal/friends/relationship")
+		Relationship relationship(@RequestParam("userId") UUID userId, @RequestParam("otherId") UUID otherId);
 
-	@GetMapping("/internal/friends/ids")
-	FriendIds friendIds(@RequestParam("userId") UUID userId);
+		@GetMapping("/internal/friends/ids")
+		FriendIds friendIds(@RequestParam("userId") UUID userId);
 
-	record FriendIds(List<UUID> friendIds) {
-	}
+		record FriendIds(List<UUID> friendIds) {
+		}
 }

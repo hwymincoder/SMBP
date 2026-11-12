@@ -20,20 +20,20 @@ import java.io.IOException;
 @RequestMapping("/api/v1/media")
 class MediaController {
 
-	private final UploadMediaUseCase upload;
+		private final UploadMediaUseCase upload;
 
-	MediaController(UploadMediaUseCase upload) {
-		this.upload = upload;
-	}
+		MediaController(UploadMediaUseCase upload) {
+			this.upload = upload;
+		}
 
-	@PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-	@ResponseStatus(HttpStatus.CREATED)
-	MediaResponse upload(@AuthenticationPrincipal Jwt jwt, @RequestParam("file") MultipartFile file) {
-		try {
-			return MediaResponse.of(upload.upload(CurrentUser.of(jwt), file.getBytes()));
+		@PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+		@ResponseStatus(HttpStatus.CREATED)
+		MediaResponse upload(@AuthenticationPrincipal Jwt jwt, @RequestParam("file") MultipartFile file) {
+			try {
+				return MediaResponse.of(upload.upload(CurrentUser.of(jwt), file.getBytes()));
+			}
+			catch (IOException ex) {
+				throw ServiceException.badRequest("file could not be read");
+			}
 		}
-		catch (IOException ex) {
-			throw ServiceException.badRequest("file could not be read");
-		}
-	}
 }
