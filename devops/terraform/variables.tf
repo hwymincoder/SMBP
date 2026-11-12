@@ -11,9 +11,13 @@ variable "project" {
 }
 
 variable "instance_type" {
-  description = "Loại EC2. t3.large = 2 vCPU / 8 GB RAM, đủ cho toàn bộ SMBP khi có swap."
+  description = <<-EOT
+    Loại EC2, cần ~8 GB RAM cho toàn bộ SMBP (kèm swap).
+    m7i-flex.large (2 vCPU / 8 GB) nằm trong Free Tier: tài khoản gói Free tạo được, trừ vào credit.
+    Tài khoản gói Paid có thể dùng t3.large (cùng cấu hình).
+  EOT
   type        = string
-  default     = "t3.large"
+  default     = "m7i-flex.large"
 }
 
 variable "cpu_credits" {

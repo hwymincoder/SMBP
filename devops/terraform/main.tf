@@ -66,8 +66,12 @@ resource "aws_instance" "app" {
     swap_gb = var.swap_gb
   })
 
-  credit_specification {
-    cpu_credits = var.cpu_credits
+  # Chỉ dòng burstable (t2/t3/t4g...) có CPU credit; m7i-flex, c7i... không nhận khối này.
+  dynamic "credit_specification" {
+    for_each = startswith(var.instance_type, "t") ? [1] : []
+    content {
+      cpu_credits = var.cpu_credits
+    }
   }
 
   root_block_device {
