@@ -24,7 +24,13 @@ JAVA_APPS=(
 build() {  # $1 = tên image, $2 = Dockerfile, $3 = context
   docker build -f "$2" -t "$PREFIX-$1:$TAG" -t "$PREFIX-$1:latest" "$3"
   if [ "$PUSH" = "--push" ]; then
-    docker push --all-tags "$PREFIX-$1"
+    # ghcr.io thỉnh thoảng trả "denied"/"unknown" tạm thời: thử lại tối đa 4 lần.
+    for attempt in 1 2 3 4; do
+      docker push --all-tags --quiet "$PREFIX-$1" && return 0
+      echo "Push $1 lỗi (lần $attempt), thử lại sau $((attempt * 10))s..." >&2
+      sleep $((attempt * 10))
+    done
+    return 1
   fi
 }
 

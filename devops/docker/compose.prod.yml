@@ -51,6 +51,9 @@ services:
       POSTGRES_DB: smbp
       POSTGRES_USER: ${DB_USER:-smbp}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?thieu DB_PASSWORD}
+    ports:
+      # Chỉ nghe trong server, KHÔNG ra Internet. Kết nối từ DataGrip/DBeaver qua SSH tunnel (devops/README.md).
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./initdb:/docker-entrypoint-initdb.d:ro   # tạo userdb, postdb, ... ở lần chạy đầu
