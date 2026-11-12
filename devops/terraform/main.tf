@@ -1,0 +1,101 @@
+# Một máy EC2 Ubuntu chạy Docker, nằm trong default VPC của tài khoản, có IP tĩnh (Elastic IP).
+# Chỉ mở cổng 80 (web) và 22 (SSH). Mọi thứ khác chạy trong Docker network nội bộ của máy.
+
+data "aws_vpc" "default" {
+  default = true
+}
+
+# Ubuntu 24.04 LTS chính chủ Canonical, bản mới nhất.
+data "aws_ami" "ubuntu" {
+  most_recent = true
+  owners      = ["099720109477"] # Canonical
+
+  filter {
+    name   = "name"
+    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
+  }
+
+  filter {
+    name   = "virtualization-type"
+    values = ["hvm"]
+  }
+}
+
+resource "aws_key_pair" "deploy" {
+  key_name   = "${var.project}-deploy"
+  public_key = file(pathexpand(var.ssh_public_key_path))
+}
+
+resource "aws_security_group" "web" {
+  name        = "${var.project}-web"
+  description = "SMBP: HTTP cho nguoi dung, SSH cho deploy"
+  vpc_id      = data.aws_vpc.default.id
+
+  ingress {
+    description = "HTTP"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    description = "SSH (chi dang nhap bang key)"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = var.ssh_allowed_cidrs
+  }
+
+  egress {
+    description = "Ra Internet (keo image, cap nhat OS)"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
+resource "aws_instance" "app" {
+  ami                    = data.aws_ami.ubuntu.id
+  instance_type          = var.instance_type
+  key_name               = aws_key_pair.deploy.key_name
+  vpc_security_group_ids = [aws_security_group.web.id]
+
+  user_data = templatefile("${path.module}/user_data.sh.tftpl", {
+    swap_gb = var.swap_gb
+  })
+
+  credit_specification {
+    cpu_credits = var.cpu_credits
+  }
+
+  root_block_device {
+    volume_type           = "gp3"
+    volume_size           = var.root_volume_gb
+    encrypted             = true
+    delete_on_termination = true
+  }
+
+  metadata_options {
+    http_tokens = "required" # IMDSv2
+  }
+
+  tags = {
+    Name = "${var.project}-app"
+  }
+
+  lifecycle {
+    # AMI Ubuntu mới ra thì không tạo lại máy (mất dữ liệu). Muốn đổi AMI thì taint/replace có chủ đích.
+    ignore_changes = [ami, user_data]
+  }
+}
+
+resource "aws_eip" "app" {
+  instance = aws_instance.app.id
+  domain   = "vpc"
+
+  tags = {
+    Name = "${var.project}-ip"
+  }
+}
