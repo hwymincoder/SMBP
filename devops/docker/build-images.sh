@@ -2,6 +2,7 @@
 # Build (và push nếu có --push) image cho mọi app. Chạy từ repo root, SAU khi đã build jar bằng Maven.
 #   devops/docker/build-images.sh <prefix> <tag> [--push]
 #   ví dụ: devops/docker/build-images.sh ghcr.io/hwymincoder/smbp abc123 --push
+# Chỉ build một số app: APPS="user-service frontend" devops/docker/build-images.sh ... (mặc định: tất cả)
 set -euo pipefail
 
 PREFIX=${1:?thiếu prefix image, ví dụ ghcr.io/<owner>/smbp}
@@ -21,6 +22,8 @@ JAVA_APPS=(
   services/workflow-orchestrator
 )
 
+wanted() { [ -z "${APPS:-}" ] || [[ " $APPS " == *" $1 "* ]]; }
+
 build() {  # $1 = tên image, $2 = Dockerfile, $3 = context
   docker build -f "$2" -t "$PREFIX-$1:$TAG" -t "$PREFIX-$1:latest" "$3"
   if [ "$PUSH" = "--push" ]; then
@@ -35,6 +38,7 @@ build() {  # $1 = tên image, $2 = Dockerfile, $3 = context
 }
 
 for dir in "${JAVA_APPS[@]}"; do
+  wanted "$(basename "$dir")" || continue
   # Các service build 2 jar: <name>.jar (thư viện cho messaging-e2e) và <name>-exec.jar (chạy được).
   # infra chỉ có 1 jar. Chọn jar chạy được, đặt thành target/app.jar cho Dockerfile.
   jar=$(ls "$dir"/target/*-exec.jar 2>/dev/null || ls "$dir"/target/*.jar 2>/dev/null | grep -v '/app.jar$' | head -n 1 || true)
@@ -43,4 +47,6 @@ for dir in "${JAVA_APPS[@]}"; do
   build "$(basename "$dir")" devops/docker/java-service.Dockerfile "$dir"
 done
 
-build frontend devops/docker/frontend.Dockerfile frontend
+if wanted frontend; then
+  build frontend devops/docker/frontend.Dockerfile frontend
+fi
