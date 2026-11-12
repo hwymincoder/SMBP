@@ -46,15 +46,17 @@ class PostCommentController {
 	}
 
 	@GetMapping
-	CommentPageResponse list(@PathVariable UUID postId, @RequestParam(required = false) String cursor,
+	CommentPageResponse list(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID postId,
+			@RequestParam(required = false) String cursor,
 			@RequestParam(defaultValue = "" + RequestMapper.DEFAULT_LIMIT) int limit) {
 		RequestMapper.requireLimit(limit);
-		return CommentPageResponse.of(listComments.list(postId, blankToNull(cursor), limit));
+		return CommentPageResponse.of(
+				listComments.list(postId, RequestMapper.currentUser(jwt), blankToNull(cursor), limit));
 	}
 
 	@GetMapping("/count")
-	CommentCountResponse count(@PathVariable UUID postId) {
-		return new CommentCountResponse(postId, countComments.count(postId));
+	CommentCountResponse count(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID postId) {
+		return new CommentCountResponse(postId, countComments.count(postId, RequestMapper.currentUser(jwt)));
 	}
 
 	private static String blankToNull(String value) {
