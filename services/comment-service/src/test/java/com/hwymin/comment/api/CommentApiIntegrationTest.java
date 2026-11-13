@@ -179,12 +179,30 @@ class CommentApiIntegrationTest {
 	}
 
 	@Test
+	void c01_imageServedFromTheSameSiteIsAllowed() throws Exception {
+		// Trên EC2 MINIO_PUBLIC_URL=/media nên URL ảnh là đường dẫn tương đối; trước bản sửa bình luận/trả lời bị 400
+		String imagePath = "/media/smbp-media/images/" + UUID.randomUUID() + ".png";
+		Response created = call("POST", "/api/v1/posts/" + postId + "/comments", token(alice),
+				Map.of("media", List.of(Map.of("mediaId", UUID.randomUUID(), "url", imagePath))));
+		assertThat(created.status).isEqualTo(201);
+		assertThat(created.body.path("media").get(0).path("url").asString()).isEqualTo(imagePath);
+
+		Response reply = call("POST", "/api/v1/comments/" + created.body.path("id").asString() + "/replies", token(alice),
+				Map.of("media", List.of(Map.of("mediaId", UUID.randomUUID(), "url", imagePath))));
+		assertThat(reply.status).isEqualTo(201);
+		assertThat(reply.body.path("media").get(0).path("url").asString()).isEqualTo(imagePath);
+	}
+
+	@Test
 	void c01_invalidInputIsRejected() throws Exception {
 		String path = "/api/v1/posts/" + postId + "/comments";
 		assertInvalid(call("POST", path, token(alice), Map.of("content", "   ")), "INVALID_REQUEST");
 		assertInvalid(call("POST", path, token(alice), Map.of("content", "x".repeat(2001))), "INVALID_REQUEST");
 		assertInvalid(call("POST", path, token(alice), Map.of("content", "hi",
 				"media", List.of(Map.of("mediaId", UUID.randomUUID(), "url", IMAGE_URL, "mediaType", "VIDEO")))),
+				"INVALID_REQUEST");
+		assertInvalid(call("POST", path, token(alice), Map.of(
+				"media", List.of(Map.of("mediaId", UUID.randomUUID(), "url", "//evil.example.com/a.png")))),
 				"INVALID_REQUEST");
 		assertInvalid(call("POST", "/api/v1/posts/not-a-uuid/comments", token(alice), Map.of("content", "hi")),
 				"INVALID_REQUEST");
