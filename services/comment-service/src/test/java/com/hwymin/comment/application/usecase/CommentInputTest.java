@@ -73,6 +73,27 @@ class CommentInputTest {
 		assertThatThrownBy(() -> CommentInput.media(tooMany)).isInstanceOf(InvalidCommentException.class);
 	}
 
+	@Test
+	void sameSiteImagePathIsAccepted() {
+		// Trên EC2 MINIO_PUBLIC_URL=/media nên post-service trả URL ảnh dạng /media/<bucket>/images/<id>.png
+		UUID id = UUID.randomUUID();
+		String path = "/media/smbp-media/images/" + id + ".png";
+		assertThat(CommentInput.media(List.of(new MediaItem(id, path, "IMAGE", 640, 480))))
+				.containsExactly(new MediaItem(id, path, "IMAGE", 640, 480));
+	}
+
+	@Test
+	void imageUrlPointingToAnotherSiteOrRunningCodeIsRejected() {
+		UUID id = UUID.randomUUID();
+		assertInvalid(new MediaItem(id, "//evil.example.com/a.png", "IMAGE", null, null));
+		assertInvalid(new MediaItem(id, "/\\evil.example.com/a.png", "IMAGE", null, null));
+		assertInvalid(new MediaItem(id, "javascript:alert(1)", "IMAGE", null, null));
+		assertInvalid(new MediaItem(id, "data:image/png;base64,iVBORw0KGgo=", "IMAGE", null, null));
+		assertInvalid(new MediaItem(id, "media/smbp-media/a.png", "IMAGE", null, null));
+		assertInvalid(new MediaItem(id, "/media/a b.png", "IMAGE", null, null));
+		assertInvalid(new MediaItem(id, "/" + "a".repeat(CommentInput.MAX_URL_LENGTH), "IMAGE", null, null));
+	}
+
 	private static void assertInvalid(MediaItem item) {
 		assertThatThrownBy(() -> CommentInput.media(List.of(item))).isInstanceOf(InvalidCommentException.class);
 	}

@@ -63,9 +63,9 @@ final class CommentInput {
 			if (item == null || item.mediaId() == null) {
 				throw new InvalidCommentException("media.mediaId is required");
 			}
-			if (item.url() == null || item.url().length() > MAX_URL_LENGTH || !isHttpUrl(item.url())) {
-				throw new InvalidCommentException("media.url must be an http(s) URL of at most " + MAX_URL_LENGTH
-						+ " characters");
+			if (item.url() == null || item.url().length() > MAX_URL_LENGTH || !isImageUrl(item.url())) {
+				throw new InvalidCommentException("media.url must be an http(s) URL or a same-site path (/...) of at most "
+						+ MAX_URL_LENGTH + " characters");
 			}
 			String type = item.mediaType() == null ? IMAGE : item.mediaType().toUpperCase(Locale.ROOT);
 			if (!IMAGE.equals(type)) {
@@ -83,9 +83,18 @@ final class CommentInput {
 		return value == null || value > 0;
 	}
 
-	private static boolean isHttpUrl(String url) {
+	/**
+	 * URL ảnh do post-service trả về khi upload. Có hai dạng tuỳ MINIO_PUBLIC_URL:
+	 * tuyệt đối http(s)://host/... (chạy local: http://localhost:9000) hoặc đường dẫn trên cùng trang /... (EC2: /media,
+	 * nginx chuyển /media sang MinIO). Chặn "//host-khác" (trình duyệt hiểu là trang khác), javascript:, data: và
+	 * ký tự không hợp lệ trong URI như dấu cách hay "\".
+	 */
+	private static boolean isImageUrl(String url) {
 		try {
 			URI uri = new URI(url);
+			if (uri.getScheme() == null) {
+				return url.startsWith("/") && !url.startsWith("//");
+			}
 			return ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
 					&& uri.getHost() != null;
 		}
