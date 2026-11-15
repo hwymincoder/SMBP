@@ -88,7 +88,7 @@ spec:
 
   environment {
     // Nhánh được deploy (ghi tag vào repo infra). Nhánh khác chỉ chạy kiểm tra.
-    DEPLOY_BRANCHES = 'main feat/post-service-openfeign'
+    DEPLOY_BRANCHES = 'main feat/k8s'   // feat/k8s: deploy thử lên K8s trước khi merge
   }
 
   stages {
