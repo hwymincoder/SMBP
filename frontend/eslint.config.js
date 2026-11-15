@@ -16,4 +16,9 @@ export default defineConfig([
       },
     },
   },
+  {
+    // File cấu hình build chạy bằng Node (process, __dirname...), không chạy trên trình duyệt.
+    files: ['vite.config.js', 'eslint.config.js'],
+    languageOptions: { globals: globals.node },
+  },
 ])
