@@ -146,7 +146,8 @@ spec:
           post {
             always {
               junit allowEmptyResults: true, testResults: '**/target/surefire-reports/*.xml, **/target/failsafe-reports/*.xml'
-              recordCoverage tools: [[parser: 'JACOCO', pattern: '**/target/site/jacoco/jacoco.xml']], sourceCodeRetention: 'NEVER'
+              recordCoverage tools: [[parser: 'JACOCO', pattern: '**/target/site/jacoco/jacoco.xml']], sourceCodeRetention: 'NEVER',
+                sourceDirectories: [[path: 'infra/api-gateway/src/main/java'],[path: 'infra/config-server/src/main/java'],[path: 'infra/eureka-server/src/main/java'],[path: 'library/hwymin-common/src/main/java'],[path: 'library/hwymin-core/src/main/java'],[path: 'library/hwymin-messaging/src/main/java'],[path: 'services/comment-service/src/main/java'],[path: 'services/feed-service/src/main/java'],[path: 'services/friend-service/src/main/java'],[path: 'services/interaction-service/src/main/java'],[path: 'services/notification-service/src/main/java'],[path: 'services/post-service/src/main/java'],[path: 'services/user-service/src/main/java'],[path: 'services/workflow-orchestrator/src/main/java']]   // để báo cáo coverage tìm được file nguồn của từng module
             }
           }
         }
