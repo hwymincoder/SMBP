@@ -22,7 +22,7 @@ final class JwtSigningKeys {
 	}
 
 	/**
-	 * Khoá RSA private dạng PEM PKCS#8 ({@code -----BEGIN PRIVATE KEY-----}). Public key suy ra từ private key, kid là
+	 * Khoá RSA private dạng PEM PKCS#8 ({@code -----BEGIN PRIVATE KEY-----}). Public key suy ra từ private key, kid là (gitleaks:allow, chỉ là tên định dạng)
 	 * thumbprint của public key (RFC 7638): cùng khoá thì cùng kid trên mọi instance, đổi khoá thì kid tự đổi.
 	 */
 	static RSAKey fromPkcs8Pem(String pem) {

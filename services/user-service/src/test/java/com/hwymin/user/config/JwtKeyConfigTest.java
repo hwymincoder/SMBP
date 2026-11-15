@@ -65,7 +65,7 @@ class JwtKeyConfigTest {
 
 	@Test
 	void rejectsPkcs1Pem() {
-		assertThatThrownBy(() -> JwtSigningKeys.fromPkcs8Pem("-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----"))
+		assertThatThrownBy(() -> JwtSigningKeys.fromPkcs8Pem("-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----")) // gitleaks:allow khoá giả "AAAA"
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessageContaining("PKCS#8");
 	}
