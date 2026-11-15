@@ -159,8 +159,11 @@ spec:
       steps {
         container('maven') {
           withSonarQubeEnv('SonarQube') {
+            // Luôn phân tích CẢ dự án từ pom gốc: mỗi lần phân tích SonarQube thay toàn bộ ảnh chụp, phân tích riêng
+            // module đổi sẽ làm các module khác "biến mất". -pl/-am cũng làm plugin báo "no top level project".
+            // test-compile: đủ class (cả test) cho Sonar; test đã chạy ở bước trước, coverage lấy từ jacoco.xml.
             sh """
-              mvn -B -ntp -pl ${env.CHANGED_JAVA} -am \
+              mvn -B -ntp -DskipTests test-compile \
                 org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751:sonar \
                 -Dsonar.projectKey=smbp -Dsonar.projectName=SMBP \
                 -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
