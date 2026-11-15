@@ -1,4 +1,4 @@
-// CI của SMBP chạy trên Jenkins trong cluster K8s (repo infra: gitlab.com/hwymincoder/infras_smbp).
+// CI của SMBP chạy trên Jenkins trong cluster K8s (repo infra: env.SMBP_INFRA_REPO, mặc định GitLab).
 //
 // Luồng: phát hiện module đổi -> (song song) quét secret, lint+build frontend, test backend + coverage
 //        -> SonarQube + Quality Gate -> Trivy quét mã nguồn -> build + push image CHỈ app đổi
@@ -6,8 +6,11 @@
 //
 // Mỗi bản build chạy trong 1 pod tạm trên node role=tools; Docker-in-Docker phục vụ Testcontainers và build image.
 
-def INFRA_REPO = 'https://gitlab.com/hwymincoder/infras_smbp.git'
-def REGISTRY   = 'ghcr.io/hwymincoder/smbp'
+// Lấy từ biến môi trường toàn cục của Jenkins (JCasC trong repo infra, platform/7-ci/jenkins/values.yaml),
+// nên cùng pipeline chạy được trên EC2 (GitLab + ghcr.io) lẫn cụm local (Gitea + registry của k3d).
+def INFRA_REPO = env.SMBP_INFRA_REPO ?: 'https://gitlab.com/hwymincoder/infras_smbp.git'
+def REGISTRY   = env.SMBP_REGISTRY ?: 'ghcr.io/hwymincoder/smbp'
+def REGISTRY_HOST = REGISTRY.tokenize('/')[0]
 
 // Thư mục -> tên app (= tên Application trong Argo CD, = tên file apps/<tên>.yaml ở repo infra)
 def APP_DIRS = [
@@ -56,6 +59,7 @@ spec:
         - { name: DOCKER_HOST, value: "tcp://localhost:2375" }
     - name: dind
       image: docker:27-dind
+      args: ["--insecure-registry=smbp-registry:5000"]   # registry local của k3d (http); không ảnh hưởng ghcr.io
       securityContext: { privileged: true }
       env:
         - { name: DOCKER_TLS_CERTDIR, value: "" }
@@ -198,7 +202,10 @@ spec:
           withCredentials([usernamePassword(credentialsId: 'ghcr', usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
             sh '''
               apk add --no-cache bash >/dev/null
-              echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_USER" --password-stdin
+              # Chỉ đăng nhập khi đẩy lên ghcr.io; registry local của k3d không cần đăng nhập.
+              if [ "''' + REGISTRY_HOST + '''" = "ghcr.io" ]; then
+                echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_USER" --password-stdin
+              fi
               APPS="$CHANGED_APPS" bash devops/docker/build-images.sh ''' + REGISTRY + ''' "$GIT_COMMIT" --push
             '''
           }
@@ -206,12 +213,14 @@ spec:
         container('trivy') {
           withCredentials([usernamePassword(credentialsId: 'ghcr', usernameVariable: 'TRIVY_USERNAME', passwordVariable: 'TRIVY_PASSWORD')]) {
             script {
+              // Registry local chạy http, không đăng nhập: trivy cần --insecure và không gửi thông tin ghcr.io.
+              def trivyOpts = REGISTRY_HOST == 'ghcr.io' ? '' : 'TRIVY_USERNAME= TRIVY_PASSWORD= TRIVY_INSECURE=true '
               // Chặn deploy nếu image có lỗ hổng CRITICAL đã có bản vá.
               env.CHANGED_APPS.split(' ').each { app ->
                 def image = "${REGISTRY}-${app}:${env.GIT_COMMIT}"
-                sh "trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress ${image}"
+                sh "${trivyOpts}trivy image --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress ${image}"
                 // SBOM (CycloneDX): danh sách mọi thư viện trong image, lưu kèm bản build để tra cứu lỗ hổng sau này
-                sh "trivy image --format cyclonedx --output sbom-${app}.cdx.json --no-progress ${image}"
+                sh "${trivyOpts}trivy image --format cyclonedx --output sbom-${app}.cdx.json --no-progress ${image}"
               }
               archiveArtifacts artifacts: 'sbom-*.cdx.json', allowEmptyArchive: true
             }
@@ -234,7 +243,8 @@ spec:
             sh '''
               set -e
               rm -rf infra
-              git clone --depth 1 "https://$GL_USER:$GL_TOKEN@''' + INFRA_REPO.replace('https://', '') + '''" infra
+              url=$(echo "''' + INFRA_REPO + '''" | sed "s#://#://$GL_USER:$GL_TOKEN@#")   # http(s)://user:token@host/...
+              git clone --depth 1 "$url" infra
               cd infra
               for app in $CHANGED_APPS; do
                 sed -i "s|^  tag: .*|  tag: \\"$GIT_COMMIT\\"|" "apps/$app.yaml"
