@@ -3,7 +3,8 @@
 # Đừng gọi docker build trực tiếp, dùng: devops/docker/build-images.sh <prefix> <tag>
 FROM eclipse-temurin:21-jre-alpine
 
-RUN apk add --no-cache tzdata \
+# apk upgrade: lấy bản vá OS mới nhất lúc build (Trivy chặn CVE CRITICAL đã có bản vá).
+RUN apk upgrade --no-cache && apk add --no-cache tzdata \
     && addgroup -S -g 1000 app && adduser -S -u 1000 -G app app
 ENV TZ=Asia/Ho_Chi_Minh
 

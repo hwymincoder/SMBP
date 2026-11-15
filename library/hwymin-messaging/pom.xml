@@ -18,7 +18,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
-        <spring-boot.version>4.0.6</spring-boot.version>
+        <spring-boot.version>4.0.9</spring-boot.version>
         <spring-framework.version>7.0.7</spring-framework.version>
         <spring-data-jpa.version>4.0.5</spring-data-jpa.version>
         <spring-kafka.version>4.0.5</spring-kafka.version>
@@ -30,6 +30,17 @@
         <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Bouncy Castle: ép bản đã vá CVE (spring-cloud-starter và minio kéo 1.78/1.81 có lỗ hổng CRITICAL) -->
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>1.87</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>

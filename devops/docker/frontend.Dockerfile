@@ -10,5 +10,7 @@ COPY . .
 # VITE_API_BASE_URL để trống: frontend gọi /api cùng domain, nginx chuyển tiếp sang api-gateway.
 RUN npm run build
 
-FROM nginx:1.27-alpine
+# nginx stable 1.30; apk upgrade lấy bản vá OS mới nhất lúc build (Trivy chặn CVE CRITICAL đã có bản vá).
+FROM nginx:1.30-alpine
+RUN apk upgrade --no-cache
 COPY --from=build /src/dist /usr/share/nginx/html
