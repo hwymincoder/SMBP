@@ -67,6 +67,9 @@ resource "aws_security_group" "web" {
     }
   }
 
+  # Chap nhan rui ro: GitHub Actions deploy qua SSH tu IP runner thay doi nen mac dinh mo moi IP; chi dang nhap
+  # bang key. Deploy tu IP co dinh thi thu hep bang bien ssh_allowed_cidrs.
+  #trivy:ignore:AVD-AWS-0107
   ingress {
     description = "SSH (chi dang nhap bang key)"
     from_port   = 22
@@ -75,6 +78,8 @@ resource "aws_security_group" "web" {
     cidr_blocks = var.ssh_allowed_cidrs
   }
 
+  # Chap nhan rui ro: server can ra Internet (keo image ghcr.io, Let's Encrypt, cap nhat OS, gui mail).
+  #trivy:ignore:AVD-AWS-0104
   egress {
     description = "Ra Internet (keo image, cap nhat OS)"
     from_port   = 0
