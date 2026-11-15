@@ -11,6 +11,12 @@ COPY . .
 RUN npm run build
 
 # nginx stable 1.30; apk upgrade lấy bản vá OS mới nhất lúc build (Trivy chặn CVE CRITICAL đã có bản vá).
+# Chạy bằng user nginx (uid 101), không phải root (giống image nginx-unprivileged): bỏ dòng "user",
+# file pid ra /tmp, thư mục cache thuộc nginx. Cổng 80 vẫn mở được vì Docker cho phép tiến trình thường
+# mở cổng thấp (K8s dùng cổng 8080, uid do securityContext của pod quyết định).
 FROM nginx:1.30-alpine
-RUN apk upgrade --no-cache
+RUN apk upgrade --no-cache \
+ && sed -i '/^user /d; s,^pid .*,pid /tmp/nginx.pid;,' /etc/nginx/nginx.conf \
+ && chown -R nginx:nginx /var/cache/nginx
 COPY --from=build /src/dist /usr/share/nginx/html
+USER 101
