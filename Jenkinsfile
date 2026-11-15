@@ -43,6 +43,8 @@ spec:
         - { name: DOCKER_HOST, value: "tcp://localhost:2375" }       # Testcontainers dùng dind
         - { name: TESTCONTAINERS_RYUK_DISABLED, value: "true" }
         - { name: MAVEN_OPTS, value: "-Xmx1g" }
+      volumeMounts:
+        - { name: maven-cache, mountPath: /root/.m2 }   # cache thư viện giữa các build (PVC jenkins-maven-cache)
       resources:
         requests: { cpu: 500m, memory: 1536Mi }
         limits: { memory: 2560Mi }
@@ -75,6 +77,9 @@ spec:
     - name: git
       image: alpine/git:latest
       command: [sleep, infinity]
+  volumes:
+    - name: maven-cache
+      persistentVolumeClaim: { claimName: jenkins-maven-cache }   # repo infra: platform/7-ci/jenkins-cache
 '''
     }
   }
@@ -181,7 +186,8 @@ spec:
       steps {
         container('trivy') {
           // Báo cáo lỗ hổng thư viện + cấu hình sai (Dockerfile, YAML). Chưa chặn build: chặn ở bước quét image.
-          sh 'trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 0 --no-progress .'
+          // --offline-scan: không gọi Maven Central để tra pom cha (gọi nhiều bị chặn HTTP 429, làm hỏng build #5).
+          sh 'trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --exit-code 0 --no-progress --offline-scan .'
         }
       }
     }
