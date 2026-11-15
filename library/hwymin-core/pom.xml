@@ -21,7 +21,7 @@
         <jakarta-validation.version>3.1.1</jakarta-validation.version>
         <spring-boot.version>4.0.9</spring-boot.version>
         <slf4j.version>2.0.17</slf4j.version>
-        <jackson.version>2.21.2</jackson.version>
+        <jackson.version>2.21.7</jackson.version>
         <jackson-annotations.version>2.21</jackson-annotations.version>
         <springdoc.version>3.0.3</springdoc.version>
         <httpclient5.version>5.5.2</httpclient5.version>

@@ -27,7 +27,7 @@
         <archunit.version>1.5.0</archunit.version>
         <!-- Ký/kiểm JWT RS256 + xuất JWKS. Ghi version vì BOM của Boot 4.0.6 không quản lý thư viện này. -->
         <nimbus-jose-jwt.version>10.4</nimbus-jose-jwt.version>
-        <minio.version>8.5.17</minio.version>
+        <minio.version>8.6.0</minio.version>
     </properties>
 
     <dependencies>
