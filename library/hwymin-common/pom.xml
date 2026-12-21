@@ -22,11 +22,11 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
         <commons-lang3.version>3.19.0</commons-lang3.version>
-        <jackson.version>2.21.2</jackson.version>
+        <jackson.version>2.21.7</jackson.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <slf4j.version>2.0.17</slf4j.version>
-        <spring-boot.version>4.0.6</spring-boot.version>
-        <spring-framework.version>7.0.7</spring-framework.version>
+        <spring-boot.version>4.0.9</spring-boot.version>
+        <spring-framework.version>7.0.10</spring-framework.version>
         <jakarta-persistence.version>3.2.0</jakarta-persistence.version>
         <lombok.version>1.18.42</lombok.version>
         <logback.version>1.5.32</logback.version>
@@ -36,6 +36,17 @@
         <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
         <jacoco-maven-plugin.version>0.8.13</jacoco-maven-plugin.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Bouncy Castle: ép bản đã vá CVE (spring-cloud-starter và minio kéo 1.78/1.81 có lỗ hổng CRITICAL) -->
+            <dependency>
+                <groupId>org.bouncycastle</groupId>
+                <artifactId>bcprov-jdk18on</artifactId>
+                <version>1.87</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
 

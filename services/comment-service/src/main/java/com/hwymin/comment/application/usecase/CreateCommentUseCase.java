@@ -4,7 +4,6 @@ import com.hwymin.comment.application.command.MediaItem;
 import com.hwymin.comment.application.command.WriteCommentCommand;
 import com.hwymin.comment.application.exception.PostNotFoundException;
 import com.hwymin.comment.domain.entity.Comment;
-import com.hwymin.comment.domain.port.PostLookup;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,9 +15,9 @@ import java.util.UUID;
 public class CreateCommentUseCase {
 
 	private final CommentWriter writer;
-	private final PostLookup posts;
+	private final PostVisibility posts;
 
-	public CreateCommentUseCase(CommentWriter writer, PostLookup posts) {
+	CreateCommentUseCase(CommentWriter writer, PostVisibility posts) {
 		this.writer = writer;
 		this.posts = posts;
 	}
@@ -28,8 +27,7 @@ public class CreateCommentUseCase {
 		if (postId == null || command.authorId() == null) {
 			throw new IllegalArgumentException("postId and authorId are required");
 		}
-		PostLookup.PostInfo post = posts.find(postId, command.authorId()).filter(PostLookup.PostInfo::viewable)
-				.orElseThrow(PostNotFoundException::new);
+		var post = posts.visibleTo(postId, command.authorId()).orElseThrow(PostNotFoundException::new);
 		List<MediaItem> media = CommentInput.media(command.media());
 		Comment comment = Comment.root(postId, post.authorId(), command.authorId(),
 				CommentInput.content(command.content(), !media.isEmpty()),

@@ -2,6 +2,11 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
 
+# Script chạy trên Linux (server EC2, cloud-init): CRLF làm bash lỗi "set: pipefail\r"
+*.sh text eol=lf
+*.tftpl text eol=lf
+devops/docker/*.conf text eol=lf
+
 # File nhị phân, không cho Git cố diff/merge
 *.jar binary
 

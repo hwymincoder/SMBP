@@ -206,7 +206,7 @@ function ProfileView({ userId, isOwn }) {
           <div className="relative h-[200px] overflow-hidden rounded-b-xl sm:h-[340px]">
             <img src={coverOf(userId)} alt="" className="size-full object-cover" />
             {isOwn && (
-              <Button variant="secondary" size="sm" className="absolute right-4 bottom-4 bg-black/55 hover:bg-black/70" onClick={() => comingSoon('Đổi ảnh bìa')}>
+              <Button variant="secondary" size="sm" className="absolute right-4 bottom-4 bg-black/55 text-white hover:bg-black/70" onClick={() => comingSoon('Đổi ảnh bìa')}>
                 <Camera size={15} /> Chỉnh sửa ảnh bìa
               </Button>
             )}
@@ -223,7 +223,7 @@ function ProfileView({ userId, isOwn }) {
                       aria-label="Đổi ảnh đại diện"
                       disabled={uploading}
                       onClick={() => fileInput.current?.click()}
-                      className="absolute right-2 bottom-2 grid size-9 place-items-center rounded-full bg-surface-2 text-white ring-2 ring-surface transition-colors hover:bg-hover"
+                      className="absolute right-2 bottom-2 grid size-9 place-items-center rounded-full bg-surface-2 text-ink ring-2 ring-surface transition-colors hover:bg-hover"
                     >
                       <Camera size={16} />
                     </button>
@@ -234,7 +234,7 @@ function ProfileView({ userId, isOwn }) {
               <div className="min-w-0 pb-2 text-center sm:text-left">
                 <h1 className="truncate text-3xl font-bold">{profile.displayName}</h1>
                 <p className="mt-1 font-semibold text-muted">{friends.length}{hasMore && '+'} bạn bè</p>
-                {avatarError && <p role="alert" className="mt-1 text-xs text-red-400">{avatarError}</p>}
+                {avatarError && <p role="alert" className="mt-1 text-xs text-danger">{avatarError}</p>}
               </div>
             </div>
             <div className="flex shrink-0 justify-center gap-2 pb-2">

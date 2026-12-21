@@ -1,5 +1,6 @@
 package com.hwymin.friend.api.controller;
 
+import com.hwymin.friend.application.usecase.BlockUseCase;
 import com.hwymin.friend.application.usecase.FriendshipUseCase;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,9 +16,17 @@ import java.util.UUID;
 class InternalFriendController {
 
 	private final FriendshipUseCase friendships;
+	private final BlockUseCase blocks;
 
-	InternalFriendController(FriendshipUseCase friendships) {
+	InternalFriendController(FriendshipUseCase friendships, BlockUseCase blocks) {
 		this.friendships = friendships;
+		this.blocks = blocks;
+	}
+
+	/** Users who have blocked {@code userId}. Called by user-service to hide them from search and profile view. */
+	@GetMapping("/blocked-by")
+	Map<String, List<UUID>> blockedBy(@RequestParam UUID userId) {
+		return Map.of("blockerIds", blocks.blockerIdsOf(userId));
 	}
 
 	@GetMapping("/relationship")

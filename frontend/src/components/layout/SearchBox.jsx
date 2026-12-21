@@ -15,14 +15,18 @@ function SearchBox() {
   }
 
   return (
-    <form onSubmit={submit} className="flex h-10 flex-1 items-center gap-2 rounded-full bg-surface-2 px-4">
-      <Search size={16} className="shrink-0 text-muted" />
+    <form
+      onSubmit={submit}
+      role="search"
+      className="group flex h-10 w-full items-center gap-2 rounded-full bg-surface-2 px-3.5 transition-shadow focus-within:ring-2 focus-within:ring-brand/40"
+    >
+      <Search size={17} className="shrink-0 text-muted" />
       <input
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder="Tìm kiếm trên SMBP"
+        placeholder="Tìm bạn bè, mọi người trên SMBP"
         aria-label="Tìm kiếm"
-        className="w-full bg-transparent text-sm text-white outline-none placeholder:text-muted"
+        className="w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-muted"
       />
     </form>
   )

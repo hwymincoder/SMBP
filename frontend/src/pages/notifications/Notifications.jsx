@@ -60,7 +60,7 @@ function Notifications() {
         <ul className="card overflow-hidden">
           {visible.map((notification) => (
             <li key={notification.id}>
-              <button type="button" onClick={() => open(notification)} className="flex w-full items-start gap-3 p-4 transition-colors hover:bg-white/5">
+              <button type="button" onClick={() => open(notification)} className="flex w-full items-start gap-3 p-4 transition-colors hover:bg-hover">
                 <NotificationItem notification={notification} />
               </button>
             </li>

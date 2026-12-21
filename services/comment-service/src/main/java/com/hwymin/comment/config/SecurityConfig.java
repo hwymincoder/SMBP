@@ -35,7 +35,7 @@ class SecurityConfig {
 		http.csrf(csrf -> csrf.disable())
 				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(auth -> auth
-						.requestMatchers("/actuator/health/**", "/actuator/info", "/internal/**").permitAll()
+						.requestMatchers("/actuator/health/**", "/actuator/info", "/actuator/prometheus", "/internal/**").permitAll()
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(rs -> rs.jwt(jwt -> {
 				}).authenticationEntryPoint(unauthorized))

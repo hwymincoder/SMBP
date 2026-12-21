@@ -12,11 +12,11 @@ function FeatureCard({ item, play, action, feature }) {
         <img src={item.image} alt="" loading="lazy" className="size-full object-cover transition-transform duration-300 hover:scale-105" />
         {play && (
           <span className="absolute inset-0 grid place-items-center">
-            <span className="grid size-12 place-items-center rounded-full bg-black/55"><Play size={22} fill="currentColor" /></span>
+            <span className="grid size-12 place-items-center rounded-full bg-black/55 text-white"><Play size={22} fill="currentColor" /></span>
           </span>
         )}
         {item.badge && (
-          <span className={cn('absolute right-2 bottom-2 rounded px-1.5 py-0.5 text-xs font-semibold', item.badge === 'TRỰC TIẾP' ? 'bg-danger' : 'bg-black/70')}>
+          <span className={cn('absolute right-2 bottom-2 rounded-md px-1.5 py-0.5 text-xs font-semibold text-white', item.badge === 'TRỰC TIẾP' ? 'bg-danger' : 'bg-black/70')}>
             {item.badge}
           </span>
         )}

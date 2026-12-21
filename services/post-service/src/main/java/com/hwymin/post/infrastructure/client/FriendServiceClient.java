@@ -2,47 +2,56 @@ package com.hwymin.post.infrastructure.client;
 
 import com.hwymin.post.application.exception.ServiceException;
 import com.hwymin.post.domain.port.RelationshipPort;
+import feign.FeignException;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Adapter from the {@link RelationshipPort} port to friend-service, over OpenFeign.
+ *
+ * <p>Every failure (connection refused, timeout, any non-2xx status, unreadable body) becomes
+ * {@code 503 DEPENDENCY_UNAVAILABLE}, the same contract the previous RestClient version had.
+ */
 @Component
 class FriendServiceClient implements RelationshipPort {
 
-	record FriendIds(List<UUID> friendIds) {
-	}
+		private static final String DEPENDENCY = "friend-service";
 
-	private final RestClient friendRestClient;
+		private final FriendFeignClient friends;
 
-	FriendServiceClient(RestClient friendRestClient) {
-		this.friendRestClient = friendRestClient;
-	}
+		FriendServiceClient(FriendFeignClient friends) {
+			this.friends = friends;
+		}
 
-	@Override
-	public Relationship between(UUID userId, UUID otherId) {
-		try {
-			return friendRestClient.get()
-					.uri(uri -> uri.path("/internal/friends/relationship").queryParam("userId", userId)
-							.queryParam("otherId", otherId).build())
-					.retrieve().body(Relationship.class);
+		@Override
+		public Relationship between(UUID userId, UUID otherId) {
+			Relationship relationship;
+			try {
+				relationship = friends.relationship(userId, otherId);
+			}
+			catch (FeignException ex) {
+				throw ServiceException.unavailable(DEPENDENCY);
+			}
+			if (relationship == null) {
+				throw ServiceException.unavailable(DEPENDENCY);
+			}
+			return relationship;
 		}
-		catch (RestClientException ex) {
-			throw ServiceException.unavailable("friend-service");
-		}
-	}
 
-	@Override
-	public List<UUID> friendIds(UUID userId) {
-		try {
-			return friendRestClient.get()
-					.uri(uri -> uri.path("/internal/friends/ids").queryParam("userId", userId).build())
-					.retrieve().body(FriendIds.class).friendIds();
+		@Override
+		public List<UUID> friendIds(UUID userId) {
+			FriendFeignClient.FriendIds body;
+			try {
+				body = friends.friendIds(userId);
+			}
+			catch (FeignException ex) {
+				throw ServiceException.unavailable(DEPENDENCY);
+			}
+			if (body == null || body.friendIds() == null) {
+				throw ServiceException.unavailable(DEPENDENCY);
+			}
+			return body.friendIds();
 		}
-		catch (RestClientException ex) {
-			throw ServiceException.unavailable("friend-service");
-		}
-	}
-}
+ }

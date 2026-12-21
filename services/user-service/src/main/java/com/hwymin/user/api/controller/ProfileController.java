@@ -102,15 +102,15 @@ class ProfileController {
 	SearchResponse search(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
 			@RequestParam(required = false) String q, @RequestParam(required = false) String cursor,
 			@RequestParam(defaultValue = "20") int limit) {
-		currentUser(authorization);
+		UUID viewerId = currentUser(authorization);
 		if (q == null || q.isBlank() || q.trim().length() > MAX_QUERY_LENGTH) {
 			throw RequestValidator.badRequest("q must be 1-" + MAX_QUERY_LENGTH + " characters");
 		}
 		if (limit < 1 || limit > MAX_LIMIT) {
 			throw RequestValidator.badRequest("limit must be between 1 and " + MAX_LIMIT);
 		}
-		SearchUsersUseCase.SearchPage page = searchUsers.search(q, cursor == null || cursor.isBlank() ? null : cursor,
-				limit);
+		SearchUsersUseCase.SearchPage page = searchUsers.search(viewerId, q,
+				cursor == null || cursor.isBlank() ? null : cursor, limit);
 		return new SearchResponse(page.items().stream().map(PublicProfileResponse::of).toList(), page.nextCursor());
 	}
 
@@ -118,8 +118,7 @@ class ProfileController {
 	PublicProfileResponse profile(
 			@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
 			@PathVariable UUID userId) {
-		currentUser(authorization);
-		return PublicProfileResponse.of(getProfile.other(userId));
+		return PublicProfileResponse.of(getProfile.other(currentUser(authorization), userId));
 	}
 
 	private UUID currentUser(String authorization) {

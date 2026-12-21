@@ -1,0 +1,32 @@
+#!/bin/bash
+# Chạy MỘT LẦN khi EC2 khởi tạo lần đầu (cloud-init). Log: /var/log/cloud-init-output.log
+set -euxo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+# Swap: đỡ lúc ~10 JVM cùng khởi động; swappiness thấp để bình thường vẫn ưu tiên RAM.
+if [ ! -f /swapfile ]; then
+  fallocate -l ${swap_gb}G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+echo 'vm.swappiness=10' > /etc/sysctl.d/99-swap.conf
+sysctl --system
+
+# Docker + Compose v2 từ kho của Ubuntu.
+apt-get update
+apt-get install -y docker.io docker-compose-v2
+
+# Giới hạn log mỗi container, tránh đầy đĩa.
+mkdir -p /etc/docker
+cat > /etc/docker/daemon.json <<'JSON'
+{ "log-driver": "json-file", "log-opts": { "max-size": "10m", "max-file": "3" } }
+JSON
+systemctl enable docker
+systemctl restart docker
+usermod -aG docker ubuntu
+
+# Thư mục deploy: GitHub Actions copy compose.prod.yml, nginx.conf, .env... vào đây.
+mkdir -p /opt/smbp
+chown ubuntu:ubuntu /opt/smbp

@@ -62,5 +62,5 @@ Token response: `{accessToken, tokenType: "Bearer", expiresIn: 900, refreshToken
 ## Known limits
 
 - `user_type` changes to `EXISTING` when user-service consumes `friend.friendship.created.v1` (both users). An access token issued before that still says `NEW` until it is refreshed (at most 15 minutes).
-- The RSA key pair is generated at startup: a restart invalidates outstanding access tokens, and several instances would each have their own key. Load a fixed key from a secret before running more than one instance.
+- Signing key: set `jwt.signing-key-pem` (env `JWT_SIGNING_KEY_PEM`, RSA private key in PKCS#8 PEM, at least 2048 bits) to give every instance the same key; the `kid` is the key's RFC 7638 thumbprint, so it is identical on every instance and changes automatically when the key is rotated. On Kubernetes the key comes from AWS SSM `/smbp/jwt-signing-key` through External Secrets. Left empty (local runs), a temporary key is generated at startup: a restart then invalidates outstanding access tokens, which is only acceptable with a single instance.
 - Both the gateway and each service validate tokens against the JWKS: the gateway rejects bad tokens early, the service still checks them for direct calls.

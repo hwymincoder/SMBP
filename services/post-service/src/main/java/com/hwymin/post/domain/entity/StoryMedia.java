@@ -14,37 +14,37 @@ import java.util.UUID;
 @Table(name = "story_media")
 public class StoryMedia {
 
-	@Id
-	@GeneratedValue(strategy = GenerationType.UUID)
-	private UUID id;
+		@Id
+		@GeneratedValue(strategy = GenerationType.UUID)
+		private UUID id;
 
-	@Column(name = "story_id", nullable = false)
-	private UUID storyId;
+		@Column(name = "story_id", nullable = false)
+		private UUID storyId;
 
-	@Column(name = "media_id", nullable = false)
-	private UUID mediaId;
+		@Column(name = "media_id", nullable = false)
+		private UUID mediaId;
 
-	@Column(name = "media_type", nullable = false)
-	private String mediaType;
+		@Column(name = "media_type", nullable = false)
+		private String mediaType;
 
-	@Column(name = "created_at", nullable = false)
-	private Instant createdAt;
+		@Column(name = "created_at", nullable = false)
+		private Instant createdAt;
 
-	protected StoryMedia() {
-	}
+		protected StoryMedia() {
+		}
 
-	public StoryMedia(UUID storyId, UUID mediaId, String mediaType) {
-		this.storyId = storyId;
-		this.mediaId = mediaId;
-		this.mediaType = mediaType;
-		this.createdAt = Instant.now();
-	}
+		public StoryMedia(UUID storyId, UUID mediaId, String mediaType) {
+			this.storyId = storyId;
+			this.mediaId = mediaId;
+			this.mediaType = mediaType;
+			this.createdAt = Instant.now();
+		}
 
-	public UUID getStoryId() {
-		return storyId;
-	}
+		public UUID getStoryId() {
+			return storyId;
+		}
 
-	public UUID getMediaId() {
-		return mediaId;
-	}
+		public UUID getMediaId() {
+			return mediaId;
+		}
 }

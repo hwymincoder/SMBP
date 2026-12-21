@@ -29,6 +29,10 @@ spring:
                 allowed-headers: "*"
                 allow-credentials: true
                 max-age: 3600
+    loadbalancer:
+      cache:
+        # Mặc định 35s: gateway khởi động trước user-service sẽ giữ danh sách rỗng tới 35s → 503.
+        ttl: 5s
   data:
     redis:
       connect-timeout: 2s
@@ -41,6 +45,8 @@ gateway:
 
 eureka:
   client:
+    # Mặc định 30s: service vừa lên phải chờ tới 30s gateway mới thấy.
+    registry-fetch-interval-seconds: 5
     service-url:
       defaultZone: http://localhost:${EUREKA_SERVER_PORT:8070}/eureka/
 

@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public interface StoryMediaRepository extends JpaRepository<StoryMedia, UUID> {
 
-	List<StoryMedia> findByStoryIdIn(Collection<UUID> storyIds);
+		List<StoryMedia> findByStoryIdIn(Collection<UUID> storyIds);
 
-	boolean existsByMediaId(UUID mediaId);
+		boolean existsByMediaId(UUID mediaId);
 }

@@ -32,8 +32,8 @@ function EditProfileDialog({ user, onClose }) {
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-32px)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-[10px] border border-line bg-app p-5">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 animate-in fade-in" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-32px)] max-w-md -translate-x-1/2 -translate-y-1/2 pop animate-in fade-in zoom-in-95 p-5">
           <Dialog.Title className="text-base font-semibold">Chỉnh sửa hồ sơ</Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-muted">Tên và giới thiệu hiển thị với mọi người.</Dialog.Description>
           <form onSubmit={submit} className="mt-4 flex flex-col gap-4">
@@ -46,10 +46,10 @@ function EditProfileDialog({ user, onClose }) {
                 maxLength={500}
                 rows={3}
                 onChange={(event) => setBio(event.target.value)}
-                className="w-full resize-none rounded-lg border border-line bg-white/5 p-3 text-sm text-white outline-none focus:border-brand"
+                className="w-full resize-none rounded-lg border border-line bg-surface-2 p-3 text-sm text-ink outline-none focus:border-brand"
               />
             </div>
-            {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+            {error && <p role="alert" className="text-sm text-danger">{error}</p>}
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={onClose}>Hủy</Button>
               <Button type="submit" disabled={saving}>{saving ? 'Đang lưu...' : 'Lưu'}</Button>

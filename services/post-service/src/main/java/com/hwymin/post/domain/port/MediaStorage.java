@@ -4,5 +4,5 @@ import java.io.InputStream;
 
 public interface MediaStorage {
 
-	String store(String objectKey, InputStream content, long size, String contentType);
+		String store(String objectKey, InputStream content, long size, String contentType);
 }

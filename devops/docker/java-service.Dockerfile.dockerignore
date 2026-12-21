@@ -1,0 +1,3 @@
+# Context build là thư mục module: chỉ cần jar chạy được (build-images.sh đặt sẵn thành target/app.jar).
+*
+!target/app.jar

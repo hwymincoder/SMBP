@@ -3,48 +3,52 @@ package com.hwymin.interaction.infrastructure.client;
 import com.hwymin.interaction.application.exception.ServiceException;
 import com.hwymin.interaction.domain.entity.TargetType;
 import com.hwymin.interaction.domain.port.TargetLookup;
+import feign.FeignException;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Adapter from the {@link TargetLookup} port to post-service and comment-service, over OpenFeign. 404 means the
+ * target does not exist (empty); any other failure becomes {@code 503 DEPENDENCY_UNAVAILABLE}, as before.
+ */
 @Component
 class TargetServiceClient implements TargetLookup {
 
-	record PostInfo(UUID authorId, boolean viewable) {
-	}
+	private final PostFeignClient posts;
+	private final CommentFeignClient comments;
 
-	record CommentInfo(UUID authorId) {
-	}
-
-	private final RestClient postRestClient;
-	private final RestClient commentRestClient;
-
-	TargetServiceClient(RestClient postRestClient, RestClient commentRestClient) {
-		this.postRestClient = postRestClient;
-		this.commentRestClient = commentRestClient;
+	TargetServiceClient(PostFeignClient posts, CommentFeignClient comments) {
+		this.posts = posts;
+		this.comments = comments;
 	}
 
 	@Override
 	public Optional<UUID> ownerOf(TargetType type, UUID targetId, UUID viewerId) {
 		try {
 			if (type == TargetType.POST) {
-				PostInfo post = postRestClient.get()
-						.uri(uri -> uri.path("/internal/posts/{id}").queryParam("viewerId", viewerId).build(targetId))
-						.retrieve().body(PostInfo.class);
+				PostFeignClient.PostInfo post = posts.post(targetId, viewerId);
+				if (post == null) {
+					throw unavailable();
+				}
 				return post.viewable() ? Optional.of(post.authorId()) : Optional.empty();
 			}
-			return Optional.of(commentRestClient.get().uri("/internal/comments/{id}", targetId).retrieve()
-					.body(CommentInfo.class).authorId());
+			CommentFeignClient.CommentInfo comment = comments.comment(targetId);
+			if (comment == null) {
+				throw unavailable();
+			}
+			return Optional.of(comment.authorId());
 		}
-		catch (HttpClientErrorException.NotFound ex) {
+		catch (FeignException.NotFound ex) {
 			return Optional.empty();
 		}
-		catch (RestClientException ex) {
-			throw new ServiceException(503, "DEPENDENCY_UNAVAILABLE", "target service is unavailable");
+		catch (FeignException ex) {
+			throw unavailable();
 		}
+	}
+
+	private static ServiceException unavailable() {
+		return new ServiceException(503, "DEPENDENCY_UNAVAILABLE", "target service is unavailable");
 	}
 }

@@ -5,11 +5,11 @@ import com.hwymin.feed.application.exception.FeedPostNotFoundException;
 import com.hwymin.feed.application.exception.InvalidCursorException;
 import com.hwymin.feed.application.exception.NotServedException;
 import com.hwymin.feed.application.exception.OwnContentFeedbackException;
+import feign.FeignException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.client.RestClientException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -47,8 +47,9 @@ class FeedExceptionHandler {
 		return ResponseEntity.badRequest().body(new Problem("INVALID_REQUEST", ex.getName() + " is invalid"));
 	}
 
-	@ExceptionHandler(RestClientException.class)
-	ResponseEntity<Problem> dependency(RestClientException ex) {
+	/** post-service (called over OpenFeign) is down, timed out or answered an error. */
+	@ExceptionHandler(FeignException.class)
+	ResponseEntity<Problem> dependency(FeignException ex) {
 		return ResponseEntity.status(503).body(new Problem("DEPENDENCY_UNAVAILABLE", "post-service is unavailable"));
 	}
 }

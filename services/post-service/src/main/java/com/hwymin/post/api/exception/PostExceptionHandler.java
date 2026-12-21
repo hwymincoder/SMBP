@@ -16,31 +16,31 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 @RestControllerAdvice
 class PostExceptionHandler {
 
-	@ExceptionHandler(ServiceException.class)
-	ResponseEntity<Problem> service(ServiceException ex) {
-		return ResponseEntity.status(ex.status()).body(new Problem(ex.code(), ex.getMessage()));
-	}
+		@ExceptionHandler(ServiceException.class)
+		ResponseEntity<Problem> service(ServiceException ex) {
+			return ResponseEntity.status(ex.status()).body(new Problem(ex.code(), ex.getMessage()));
+		}
 
-	@ExceptionHandler(MaxUploadSizeExceededException.class)
-	ResponseEntity<Problem> tooLarge(MaxUploadSizeExceededException ex) {
-		return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
-				.body(new Problem("FILE_TOO_LARGE", "file must be at most 10 MB"));
-	}
+		@ExceptionHandler(MaxUploadSizeExceededException.class)
+		ResponseEntity<Problem> tooLarge(MaxUploadSizeExceededException ex) {
+			return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+					.body(new Problem("FILE_TOO_LARGE", "file must be at most 10 MB"));
+		}
 
-	@ExceptionHandler({ MissingServletRequestParameterException.class, MissingServletRequestPartException.class,
-			MethodArgumentTypeMismatchException.class })
-	ResponseEntity<Problem> invalidInput(Exception ex) {
-		return ResponseEntity.badRequest().body(new Problem("INVALID_REQUEST", "request parameters are invalid"));
-	}
+		@ExceptionHandler({ MissingServletRequestParameterException.class, MissingServletRequestPartException.class,
+				MethodArgumentTypeMismatchException.class })
+		ResponseEntity<Problem> invalidInput(Exception ex) {
+			return ResponseEntity.badRequest().body(new Problem("INVALID_REQUEST", "request parameters are invalid"));
+		}
 
-	@ExceptionHandler(HttpMessageNotReadableException.class)
-	ResponseEntity<Problem> malformedBody(HttpMessageNotReadableException ex) {
-		return ResponseEntity.badRequest().body(new Problem("MALFORMED_JSON", "request body is not valid JSON"));
-	}
+		@ExceptionHandler(HttpMessageNotReadableException.class)
+		ResponseEntity<Problem> malformedBody(HttpMessageNotReadableException ex) {
+			return ResponseEntity.badRequest().body(new Problem("MALFORMED_JSON", "request body is not valid JSON"));
+		}
 
-	@ExceptionHandler(DataIntegrityViolationException.class)
-	ResponseEntity<Problem> conflict(DataIntegrityViolationException ex) {
-		return ResponseEntity.status(HttpStatus.CONFLICT)
-				.body(new Problem("MEDIA_ALREADY_USED", "media is already attached"));
-	}
+		@ExceptionHandler(DataIntegrityViolationException.class)
+		ResponseEntity<Problem> conflict(DataIntegrityViolationException ex) {
+			return ResponseEntity.status(HttpStatus.CONFLICT)
+					.body(new Problem("MEDIA_ALREADY_USED", "media is already attached"));
+		}
 }

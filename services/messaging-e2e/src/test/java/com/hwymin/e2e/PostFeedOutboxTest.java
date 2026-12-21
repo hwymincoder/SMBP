@@ -197,7 +197,7 @@ class PostFeedOutboxTest {
 		assertThat(tables(feedDb)).containsExactlyInAnyOrder("follower", "feed_entry", "feed_backfill_job",
 				"blocked_pair", "consumed_event", "flyway_schema_history", "post_stats", "post_engager",
 				"user_author_affinity", "user_format_affinity", "feed_impression", "feed_feedback", "author_snooze",
-				"ranking_model");
+				"ranking_model", "shedlock");
 	}
 
 	@Test

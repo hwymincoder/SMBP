@@ -16,19 +16,19 @@ function NotificationMenu() {
     <DropdownMenu.Root onOpenChange={(next) => next && fetchFirstPage()}>
       <DropdownMenu.Trigger
         aria-label={`Thông báo, ${unreadCount} chưa đọc`}
-        className="relative grid size-10 place-items-center rounded-full bg-white/10 text-white outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-brand"
+        className="icon-btn relative data-[state=open]:bg-brand-soft data-[state=open]:text-brand"
       >
-        <Bell size={20} fill="currentColor" />
+        <Bell size={19} />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger px-1 text-[10px] font-bold">
+          <span className="absolute -top-0.5 -right-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white ring-2 ring-surface">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="end" sideOffset={8} className="z-40 max-h-[70vh] w-[340px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-line bg-app p-2">
-          <div className="flex items-center justify-between px-2 py-1">
-            <span className="text-sm font-semibold">Thông báo</span>
+        <DropdownMenu.Content align="end" sideOffset={8} className="pop scroll-thin z-40 max-h-[70vh] w-[380px] max-w-[calc(100vw-16px)] overflow-y-auto p-2 animate-in fade-in zoom-in-95">
+          <div className="flex items-center justify-between px-2 pt-1 pb-2">
+            <span className="text-lg font-bold">Thông báo</span>
             {unreadCount > 0 && (
               <button type="button" onClick={() => markAllAsRead().catch(() => {})} className="text-xs font-semibold text-brand hover:underline">
                 Đánh dấu đã đọc
@@ -40,12 +40,12 @@ function NotificationMenu() {
             <DropdownMenu.Item
               key={notification.id}
               onSelect={() => open(notification)}
-              className="flex cursor-pointer items-start gap-3 rounded-lg p-2 outline-none data-highlighted:bg-white/10"
+              className="flex cursor-pointer items-start gap-3 rounded-lg p-2 outline-none data-highlighted:bg-hover"
             >
               <NotificationItem notification={notification} />
             </DropdownMenu.Item>
           ))}
-          <DropdownMenu.Item asChild className="mt-1 block cursor-pointer rounded-lg p-2 text-center text-xs font-semibold text-muted outline-none data-highlighted:bg-white/10">
+          <DropdownMenu.Item asChild className="mt-1 block cursor-pointer rounded-lg bg-soft p-2.5 text-center text-sm font-semibold text-ink outline-none data-highlighted:bg-hover">
             <Link to="/notifications">Xem tất cả</Link>
           </DropdownMenu.Item>
         </DropdownMenu.Content>

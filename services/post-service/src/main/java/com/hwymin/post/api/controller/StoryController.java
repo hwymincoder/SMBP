@@ -22,27 +22,27 @@ import java.util.UUID;
 @RequestMapping("/api/v1/stories")
 class StoryController {
 
-	private final StoryUseCase stories;
+		private final StoryUseCase stories;
 
-	StoryController(StoryUseCase stories) {
-		this.stories = stories;
-	}
+		StoryController(StoryUseCase stories) {
+			this.stories = stories;
+		}
 
-	@PostMapping
-	@ResponseStatus(HttpStatus.CREATED)
-	StoryResponse create(@AuthenticationPrincipal Jwt jwt, @RequestBody CreateStoryRequest request) {
-		return StoryResponse.of(stories.create(CurrentUser.of(jwt), request.caption(), request.mediaId(),
-				request.visibility()));
-	}
+		@PostMapping
+		@ResponseStatus(HttpStatus.CREATED)
+		StoryResponse create(@AuthenticationPrincipal Jwt jwt, @RequestBody CreateStoryRequest request) {
+			return StoryResponse.of(stories.create(CurrentUser.of(jwt), request.caption(), request.mediaId(),
+					request.visibility()));
+		}
 
-	@GetMapping
-	List<StoryResponse> active(@AuthenticationPrincipal Jwt jwt) {
-		return stories.activeForViewer(CurrentUser.of(jwt)).stream().map(StoryResponse::of).toList();
-	}
+		@GetMapping
+		List<StoryResponse> active(@AuthenticationPrincipal Jwt jwt) {
+			return stories.activeForViewer(CurrentUser.of(jwt)).stream().map(StoryResponse::of).toList();
+		}
 
-	@DeleteMapping("/{storyId}")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID storyId) {
-		stories.delete(storyId, CurrentUser.of(jwt));
-	}
+		@DeleteMapping("/{storyId}")
+		@ResponseStatus(HttpStatus.NO_CONTENT)
+		void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID storyId) {
+			stories.delete(storyId, CurrentUser.of(jwt));
+		}
 }

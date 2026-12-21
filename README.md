@@ -17,6 +17,7 @@ Giao diện nằm ở [frontend/](frontend/README.md) (React + Vite). Đã có �
 | Spring Boot | 4.0.6 (library và infra) |
 | Spring Framework | 7.0.7 |
 | Spring Cloud (infra) | 2025.1.1 |
+| Spring Cloud OpenFeign (gọi giữa các service) | 5.0.1 |
 | Maven | 3.9+ (Wrapper 3.3.4 / Maven 3.9.16) |
 | PostgreSQL (local qua Docker) | 16-alpine |
 | Redis (api-gateway, qua Docker) | 7-alpine |

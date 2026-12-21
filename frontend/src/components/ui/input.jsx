@@ -4,7 +4,7 @@ function Input({ className, ...props }) {
   return (
     <input
       className={cn(
-        'h-10 w-full rounded-[5px] border border-white/10 bg-white/5 px-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-brand',
+        'h-11 w-full rounded-md border border-line bg-surface px-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-muted hover:border-muted/50 focus:border-brand focus:ring-1 focus:ring-brand aria-invalid:border-danger',
         className,
       )}
       {...props}

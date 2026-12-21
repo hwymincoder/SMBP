@@ -81,7 +81,7 @@ function UserSearch() {
           onChange={(event) => setDraft(event.target.value)}
           placeholder="Nhập tên người dùng"
           aria-label="Nhập tên người dùng"
-          className="w-full bg-transparent text-sm text-white outline-none placeholder:text-muted"
+          className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-muted"
         />
       </form>
       {query ? <Results key={query} query={query} /> : <StatusMessage empty="Nhập tên để tìm bạn bè." />}

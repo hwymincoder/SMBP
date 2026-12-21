@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Mail, KeyRound } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import * as authApi from '@/api/authApi'
 import FormField from '@/components/common/FormField'
@@ -50,11 +51,11 @@ function VerifyEmail() {
       footer={<Link to="/login" className="font-semibold text-brand hover:underline">Quay lại đăng nhập</Link>}
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <FormField label="Email" id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
-        <FormField label="Mã OTP" id="otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={otp} onChange={(event) => setOtp(event.target.value)} />
-        {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+        <FormField label="Email" id="email" icon={Mail} placeholder="ban@vidu.com" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+        <FormField label="Mã OTP" id="otp" icon={KeyRound} placeholder="6 chữ số" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={otp} onChange={(event) => setOtp(event.target.value)} />
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         {message && <p role="status" className="text-sm text-muted">{message}</p>}
-        <Button type="submit" disabled={loading}>{loading ? 'Đang xác thực...' : 'Xác thực'}</Button>
+        <Button type="submit" size="lg" disabled={loading}>{loading ? 'Đang xác thực...' : 'Xác thực'}</Button>
         <Button variant="ghost" onClick={resend} disabled={!email.trim() || cooldown > 0}>
           {cooldown > 0 ? `Gửi lại mã sau ${cooldown} giây` : 'Gửi lại mã'}
         </Button>
